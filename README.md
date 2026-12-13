@@ -35,10 +35,13 @@ longer fails the run.
 
 ## What it does
 
-**One definition.** A test is flaky when it has passed and failed on the same commit. flaky-quarantine sees that two ways:
+**One definition.** A test is flaky when it has passed and failed on the same code. flaky-quarantine sees that two ways:
 
 - the test runner retried a failed test and it passed, within one run;
-- a job failed, was run again on the same commit, and the test passed.
+- a job failed, was run again on the same code, and the test passed.
+
+The same code is the same commit, or another commit with the same files (the same git tree). So a merge queue that
+fails a pull request and passes it on a second try has shown a flaky test, though the two tries are two commits.
 
 **Quarantine.** A test proven flaky keeps running, and its failures no longer fail the run. The run still fails if any
 other test fails, or if the command fails with no failed test in its reports (a crash, a build error).
@@ -222,8 +225,8 @@ the defaults.
 
 - `stableBranches`: where the code is meant to pass. One flake there proves a test flaky. Elsewhere it takes flakes
   on two branches, so that a pull request that makes a test flaky does not get it quarantined for everyone. A flake
-  counts once per commit and job; when its commit is later seen on a stable branch (a fast-forward merge), it counts
-  as that branch's.
+  counts once per commit (or tree) and job; when its code is later seen on a stable branch (a fast-forward or a
+  squash merge), it counts as that branch's.
 - `days`: how long after its last flake a test stays quarantined.
 - `autoQuarantine`: `false` for observe mode: find and list flaky tests, ignore nothing but `always`.
 - `maxFailures`: a run with more failed or flaky tests than this is not recorded. That many at once is the machine or
@@ -248,10 +251,12 @@ them.
 - **The state is a git branch.** One file, `state.json`, on `flaky-tests`. Each change is a commit made with git's
   plumbing, so the working tree is never touched and the branch's log is the audit trail. Two jobs that write at once
   do not lose anything: a push that is not on top of the latest state is refused, and the job loads and tries again.
+- **The same code is the same git tree.** The tree is read with git from the checkout, in the job that records. Where
+  that checkout does not have the run's commit, only commits are compared.
 - **It fails safe.** If the state cannot be read, nothing is quarantined but the config's `always`. If it cannot be
   written, the run's result stands and a warning says so.
 
-The rules follow what the hosted services agree on: same-commit pass and fail as the definition, quarantine as
+The rules follow what the hosted services agree on: pass and fail on the same code as the definition, quarantine as
 "runs, but ignored" rather than skipped, flaky kept apart from broken, and release after a quiet period.
 
 ## What this is not

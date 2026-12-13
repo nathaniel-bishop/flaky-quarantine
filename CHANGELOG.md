@@ -5,8 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
 ### Added
 
+- Two commits with the same files (the same git tree) are the same code. A test that fails in a merge queue and
+  passes when the pull request is queued again is found flaky, and a flake on a pull request counts as the stable
+  branch's when a squash merge puts the same files there. The state's events gain an optional `tree`; a state
+  written by 0.1.0 is read as before, and 0.1.0 reads this one.
 - The run action's `github-token` input (the job's own token by default), and `FLAKY_QUARANTINE_TOKEN` for
   `run --observations`: the quarantined tests are read through GitHub's API, so a test job whose checkout keeps no
   credentials (`persist-credentials: false`) can read them. The test command does not get the token.

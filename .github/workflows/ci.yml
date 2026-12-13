@@ -85,4 +85,8 @@ jobs:
       - name: The failure the action job saw is on the state branch
         # Not on a pull request from a fork, where the record action records nothing.
         if: ${{ !github.event.pull_request.head.repo.fork }}
-        run: git --git-dir "$RUNNER_TEMP/remote.git" show flaky-tests:state.json | grep -F '"t.test.ts > a"'
+        run: |
+          git --git-dir "$RUNNER_TEMP/remote.git" show flaky-tests:state.json > "$RUNNER_TEMP/state.json"
+          grep -F '"t.test.ts > a"' "$RUNNER_TEMP/state.json"
+          # With the tree of the commit this job checked out.
+          grep -F "\"tree\": \"$(git rev-parse "$GITHUB_SHA^{tree}")\"" "$RUNNER_TEMP/state.json"

@@ -1,6 +1,6 @@
 {
   "name": "flaky-quarantine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Finds flaky tests from CI results and quarantines them. No server: state lives on a git branch.",
   "license": "MIT",
   "author": "Nat Bishop",

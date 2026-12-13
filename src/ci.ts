@@ -1,4 +1,5 @@
 // What a run ran: its commit, branch and job, from the CI's environment, or from git on a machine that is not CI.
+// The commit's tree is always git's.
 import { spawnSync } from 'node:child_process';
 import type { Run } from './rules.js';
 
@@ -55,5 +56,8 @@ export function runInfo(env: NodeJS.ProcessEnv, cwd: string, flags: RunFlags): R
   const job = flags.job || found.job;
   const run: Run = { sha: sha || 'unknown', branch: branch || 'unknown', job: join(job || 'local', flags.variant) };
   if (found.url) run.url = found.url;
+  // Only for a commit id, which is all git is asked about, and only where the checkout has that commit.
+  const tree = sha && /^[0-9a-f]{7,64}$/i.test(sha) ? git('rev-parse', '--verify', '--quiet', `${sha}^{tree}`) : undefined;
+  if (tree) run.tree = tree;
   return { run, unknown: [sha ? '' : 'sha', branch ? '' : 'branch', job ? '' : 'job'].filter((name) => name) };
 }

@@ -4,11 +4,13 @@ export interface Event {
     /** When, as an ISO date. */
     at: string;
     /**
-     * `flaky`: passed and failed on one commit. `failed`: failed, with no pass on that commit yet. `passed`: a pass on a
+     * `flaky`: passed and failed on the same code. `failed`: failed, with no pass on that code yet. `passed`: a pass on a
      * stable branch that followed a failure there in the same job, kept only to end a run of failures.
      */
     kind: 'flaky' | 'failed' | 'passed';
     sha: string;
+    /** The commit's git tree: its files. Not in an event written before 0.2.0, or where git could not say. */
+    tree?: string;
     branch: string;
     /** The job that ran it: a pass counts against a failure only within one job, never across platforms. */
     job: string;
@@ -31,6 +33,8 @@ export interface State {
 /** Where and what a run ran. */
 export interface Run {
     sha: string;
+    /** The commit's git tree, where git can say: two commits of one tree are the same code. */
+    tree?: string;
     branch: string;
     job: string;
     url?: string;

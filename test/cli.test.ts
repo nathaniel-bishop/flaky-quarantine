@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -164,6 +165,31 @@ it('knows what nothing says of a run: its commit, its branch, its job', () => {
   });
   const github = { GITHUB_ACTIONS: 'true', GITHUB_SHA: 's', GITHUB_REF_NAME: '7/merge', GITHUB_HEAD_REF: 'feature', GITHUB_WORKFLOW: 'CI', GITHUB_JOB: 'test', RUNNER_OS: 'Linux', RUNNER_ARCH: 'X64' };
   expect(runInfo(github, dir, {})).toMatchObject({ run: { branch: 'feature', job: 'CI/test/Linux/X64' }, unknown: [] });
+});
+
+it('knows the tree of a run\'s commit, the same for two commits of the same files', () => {
+  const repo = join(dir, 'trees');
+  mkdirSync(repo);
+  const git = (...args: string[]): string =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: repo, encoding: 'utf8' }).trim();
+  git('init', '--quiet');
+  writeFileSync(join(repo, 'file.txt'), 'one');
+  git('add', '.');
+  git('commit', '--quiet', '-m', 'one');
+  const first = git('rev-parse', 'HEAD');
+  git('commit', '--quiet', '--allow-empty', '-m', 'the same files');
+  const second = git('rev-parse', 'HEAD');
+  writeFileSync(join(repo, 'file.txt'), 'two');
+  git('commit', '--quiet', '-am', 'two');
+
+  const tree = (flags: { sha?: string }): string | undefined => runInfo({}, repo, { branch: 'main', job: 'test', ...flags }).run.tree;
+  expect(first).not.toBe(second);
+  expect(tree({ sha: first })).toMatch(/^[0-9a-f]{40,64}$/);
+  expect(tree({ sha: second })).toBe(tree({ sha: first }));
+  expect(tree({})).not.toBe(tree({ sha: first })); // HEAD, with other files
+  // A commit this checkout does not have, and a name that is no commit id: no tree, and the commit alone counts.
+  expect(tree({ sha: '0123456789abcdef0123456789abcdef01234567' })).toBeUndefined();
+  expect(tree({ sha: 'HEAD' })).toBeUndefined();
 });
 
 it('writes no observations for a run whose job nothing says: two jobs would be taken for one', async () => {

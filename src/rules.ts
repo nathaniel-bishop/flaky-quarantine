@@ -2,7 +2,9 @@
 //
 // One definition: a test is flaky when it has passed and failed on the same code. That is seen two ways: the runner
 // retried a failed test and it passed (`flaky` in the run's results), or a job that failed is run again on the same
-// commit and the test passes. Only what goes wrong is kept, so the state stays small and most runs write nothing.
+// code and the test passes. The same code is the same commit, or another commit of the same files: the same git tree,
+// as a merge queue makes when it tries a pull request again. Only what goes wrong is kept, so the state stays small
+// and most runs write nothing.
 import { matches, type Config } from './config.js';
 import type { Results } from './results.js';
 
@@ -10,11 +12,13 @@ export interface Event {
   /** When, as an ISO date. */
   at: string;
   /**
-   * `flaky`: passed and failed on one commit. `failed`: failed, with no pass on that commit yet. `passed`: a pass on a
+   * `flaky`: passed and failed on the same code. `failed`: failed, with no pass on that code yet. `passed`: a pass on a
    * stable branch that followed a failure there in the same job, kept only to end a run of failures.
    */
   kind: 'flaky' | 'failed' | 'passed';
   sha: string;
+  /** The commit's git tree: its files. Not in an event written before 0.2.0, or where git could not say. */
+  tree?: string;
   branch: string;
   /** The job that ran it: a pass counts against a failure only within one job, never across platforms. */
   job: string;
@@ -41,6 +45,8 @@ export interface State {
 /** Where and what a run ran. */
 export interface Run {
   sha: string;
+  /** The commit's git tree, where git can say: two commits of one tree are the same code. */
+  tree?: string;
   branch: string;
   job: string;
   url?: string;
@@ -149,6 +155,10 @@ export interface Recorded {
   skipped: boolean;
 }
 
+/** Whether an event is of the code a run ran: its commit, or another commit of the same tree. */
+const sameCode = (event: Event, run: Run): boolean =>
+  event.sha === run.sha || (run.tree !== undefined && event.tree === run.tree);
+
 /** The state with a run's results added. */
 export function record(state: State, results: Results, run: Run, config: Config, now: Date): Recorded {
   const next = prune(state, config, now);
@@ -160,9 +170,9 @@ export function record(state: State, results: Results, run: Run, config: Config,
   for (const [id, outcome] of results) {
     if (outcome === 'skipped') continue;
     const events = next.tests[id]?.events ?? [];
-    // What is already known of this test on this commit in this job, which counts once however often it runs: a
+    // What is already known of this test on this code in this job, which counts once however often it runs: a
     // failure there and anything else make a flake, and a flake stays one.
-    const here = events.find((event) => event.kind !== 'passed' && event.sha === run.sha && event.job === run.job);
+    const here = events.find((event) => event.kind !== 'passed' && event.job === run.job && sameCode(event, run));
     if (here?.kind === 'failed' && outcome !== 'failed') Object.assign(here, { kind: 'flaky', at });
     else if (here === undefined && outcome !== 'passed') {
       if (!skipped) events.push({ at, kind: outcome, ...run });
@@ -173,7 +183,7 @@ export function record(state: State, results: Results, run: Run, config: Config,
     ) {
       events.push({ at, kind: 'passed', ...run });
     }
-    // The commit of a flake, now seen on a stable branch (a fast-forward merge): the flake is that branch's.
+    // The code of a flake, now seen on a stable branch (a fast-forward or a squash merge): the flake is that branch's.
     if (stable && here?.kind === 'flaky') here.branch = run.branch;
 
     if (events.length > 0 && next.tests[id] === undefined) next.tests[id] = { events };

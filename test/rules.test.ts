@@ -54,6 +54,33 @@ it('does not take a pass in another job or on another commit for a rerun', () =>
   expect(status(state, 'a')).toBe('watching');
 });
 
+it('takes two commits of one tree for the same code: a merge queue that tries a pull request again', () => {
+  const queued = (entry: string, sha: string, tree?: string): Run => ({ ...on(`gh-readonly-queue/main/pr-7-${entry}`, sha), ...(tree ? { tree } : {}) });
+  const failed = after([[0, queued('aaa', 's1', 't1'), { a: 'failed' }]]);
+  const again = record(failed, results({ a: 'passed' }), queued('bbb', 's2', 't1'), DEFAULTS, day(0)).state;
+  expect(again.tests.a?.events).toMatchObject([{ kind: 'flaky', sha: 's1', tree: 't1' }]);
+  expect(quarantined('a', again, DEFAULTS)).toBe(true);
+  // A failure on the same tree counts once, like one on the same commit.
+  expect(after([[0, queued('bbb', 's2', 't1'), { a: 'failed' }]], DEFAULTS, failed).tests.a?.events).toHaveLength(1);
+
+  // Other files are other code, and where git said nothing of the tree only the commit counts.
+  expect(status(after([[0, queued('bbb', 's2', 't2'), { a: 'passed' }]], DEFAULTS, failed), 'a')).toBe('watching');
+  const unknown = after([
+    [0, queued('aaa', 's1'), { a: 'failed' }],
+    [0, queued('bbb', 's2'), { a: 'passed' }],
+  ]);
+  expect(status(unknown, 'a')).toBe('watching');
+});
+
+it('counts a flake as the stable branch\'s when a squash merge puts the same tree there', () => {
+  const state = after([
+    [0, { ...on('feature', 's1'), tree: 't1' }, { a: 'flaky' }],
+    [1, { ...on('main', 's2'), tree: 't1' }, { a: 'passed' }],
+  ]);
+  expect(state.tests.a?.events).toMatchObject([{ kind: 'flaky', branch: 'main' }]);
+  expect(status(state, 'a')).toBe('flaky');
+});
+
 it('wants flakes on two branches where none is on a stable branch', () => {
   const one = after([
     [0, on('feature-1', 's1'), { a: 'flaky' }],
