@@ -15,7 +15,8 @@ npm run build      # writes dist/
 `npm run build` and commit what it writes. CI fails where the two differ.
 
 CI runs the same on Linux, Windows and macOS with Node 22 and 24. A change that touches paths, the shell or git must
-pass on all three.
+pass on all three. Its `action` and `record` jobs use the two actions as a workflow does, on all three: what the
+actions do is `src/action.ts`, and their steps are run by Node, with no shell.
 
 ## Scope
 

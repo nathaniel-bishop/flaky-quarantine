@@ -5,6 +5,19 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The run action's `github-token` input (the job's own token by default), and `FLAKY_QUARANTINE_TOKEN` for
+  `run --observations`: the quarantined tests are read through GitHub's API, so a test job whose checkout keeps no
+  credentials (`persist-credentials: false`) can read them. The test command does not get the token.
+
+### Changed
+
+- The two actions are run by Node, with no shell: their steps no longer need `bash`, which on a Windows runner is
+  Git Bash, or WSL, and had the test command run inside it. What the steps did in shell is `src/action.ts`, with
+  tests.
+- The run action fails in the step that ran the tests, not in a step after the upload.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

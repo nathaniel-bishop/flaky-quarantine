@@ -29,3 +29,60 @@ jobs:
       # dist/ is committed, because the actions run it: it must be what the source builds.
       - if: matrix.os == 'ubuntu-latest' && matrix.node == 24
         run: git diff --exit-code -- dist && test -z "$(git status --porcelain -- dist)"
+
+  # The actions themselves, as a workflow uses them, on each system's own runner.
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The action reads the state with the job's token, not with git's credentials.
+          persist-credentials: false
+      # The test command (test/fixtures/action/runner.mjs) fails where it can see that token.
+      - id: pass
+        uses: ./
+        with:
+          command: node test/fixtures/action/runner.mjs 0
+          report: reports/junit.xml
+          variant: pass
+      - id: fail
+        uses: ./
+        continue-on-error: true
+        with:
+          command: node test/fixtures/action/runner.mjs 1 a
+          report: reports/junit.xml
+          variant: fail
+      # Tests that ran in a step of their own, and crashed with no failed test in the report.
+      - id: tests
+        run: node test/fixtures/action/runner.mjs 1
+        continue-on-error: true
+      - id: crashed
+        uses: ./
+        continue-on-error: true
+        with:
+          test-outcome: ${{ steps.tests.outcome }}
+          report: reports/junit.xml
+          variant: crashed
+      - name: Each use ended as its tests did
+        if: >-
+          ${{ steps.pass.outputs.exit-code != '0' || steps.fail.outcome != 'failure' || steps.fail.outputs.exit-code != '1'
+          || steps.crashed.outcome != 'failure' || steps.crashed.outputs.exit-code != '1' }}
+        run: exit 1
+
+  record:
+    needs: action
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # A remote of its own: the record action under test writes nothing to this repository.
+      - run: git init --quiet --bare "$RUNNER_TEMP/remote.git" && git remote set-url origin "$RUNNER_TEMP/remote.git"
+      - uses: ./record
+      - name: The failure the action job saw is on the state branch
+        # Not on a pull request from a fork, where the record action records nothing.
+        if: ${{ !github.event.pull_request.head.repo.fork }}
+        run: git --git-dir "$RUNNER_TEMP/remote.git" show flaky-tests:state.json | grep -F '"t.test.ts > a"'

@@ -36,6 +36,13 @@ inputs:
       "contents: write".
     required: false
     default: artifact
+  github-token:
+    description: >
+      In artifact mode, the token the quarantined tests are read with, through GitHub's API: the job's own by default,
+      which needs "contents: read". So the checkout needs no credentials. The test command does not get it. Empty: read
+      with git, as the checkout allows.
+    required: false
+    default: ${{ github.token }}
   config:
     description: "The config file. Empty: flaky-quarantine.json, where there is one."
     required: false
@@ -54,7 +61,9 @@ runs:
   using: composite
   steps:
     - id: run
-      shell: bash
+      # Run by Node, with no shell: bash on a Windows runner is Git Bash, or WSL, and the tests would run inside it.
+      # The command line as it is built into this repository: nothing is downloaded.
+      shell: node {0}
       working-directory: ${{ inputs.working-directory }}
       env:
         INPUT_COMMAND: ${{ inputs.command }}
@@ -63,50 +72,13 @@ runs:
         INPUT_VARIANT: ${{ inputs.variant }}
         INPUT_MODE: ${{ inputs.mode }}
         INPUT_CONFIG: ${{ inputs.config }}
+        FLAKY_QUARANTINE_TOKEN: ${{ inputs.github-token }}
       run: |
-        # The CLI as it is built into this repository: nothing is downloaded.
-        cli=(node "$GITHUB_ACTION_PATH/dist/bin.js")
+        import('node:url')
+          .then(({ pathToFileURL }) => import(pathToFileURL(process.env.GITHUB_ACTION_PATH + '/dist/action.js').href))
+          .then(({ act }) => act('run'));
 
-        args=(run)
-        while IFS= read -r glob; do
-          [ -n "$glob" ] && args+=(--report "$glob")
-        done <<< "$INPUT_REPORT"
-        [ -n "$INPUT_VARIANT" ] && args+=(--variant "$INPUT_VARIANT")
-        [ -n "$INPUT_CONFIG" ] && args+=(--config "$INPUT_CONFIG")
-
-        case "$INPUT_MODE" in
-          artifact)
-            # One artifact per job, matrix leg and attempt. Two legs that would share a name would also be taken for
-            # one job by flaky-quarantine, so the upload failing on a duplicate is the right outcome: set `variant`.
-            name="flaky-quarantine-${GITHUB_RUN_ATTEMPT}-${GITHUB_JOB}-${RUNNER_OS}-${RUNNER_ARCH}${INPUT_VARIANT:+-$INPUT_VARIANT}"
-            name=$(printf '%s' "$name" | tr -c 'A-Za-z0-9._-' '-')
-            dir="$RUNNER_TEMP/flaky-quarantine-observations"
-            mkdir -p "$dir"
-            # A second use of the action in one job (unit tests, then end-to-end tests) takes a name of its own.
-            base=$name; n=1
-            while [ -e "$dir/$name.json" ]; do n=$((n + 1)); name="$base-$n"; done
-            args+=(--observations "$dir/$name.json")
-            echo "artifact-name=$name" >> "$GITHUB_OUTPUT"
-            echo "observations=$dir/$name.json" >> "$GITHUB_OUTPUT"
-            ;;
-          direct) ;;
-          *) echo "::error::flaky-quarantine: mode must be \"artifact\" or \"direct\", not \"$INPUT_MODE\""; exit 2 ;;
-        esac
-
-        # The outcome of a test step that already ran, as the exit code the tool decides from.
-        case "$INPUT_TEST_OUTCOME" in
-          '') ;;
-          success) args+=(--exit-code 0) ;;
-          failure) args+=(--exit-code 1) ;;
-          *) echo "::error::flaky-quarantine: test-outcome must be \"success\" or \"failure\", not \"$INPUT_TEST_OUTCOME\": did the test step run?"; exit 2 ;;
-        esac
-
-        [ -n "$INPUT_COMMAND" ] && args+=(-- "$INPUT_COMMAND")
-
-        code=0
-        "${cli[@]}" "${args[@]}" || code=$?
-        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
-
+    # Also when the step above failed the job: a failure is what the record action is for.
     - if: ${{ !cancelled() && steps.run.outputs.artifact-name != '' }}
       uses: actions/upload-artifact@v7
       with:
@@ -114,9 +86,3 @@ runs:
         path: ${{ steps.run.outputs.observations }}
         if-no-files-found: ignore
         retention-days: 1
-
-    - if: ${{ !cancelled() }}
-      shell: bash
-      env:
-        CODE: ${{ steps.run.outputs.exit-code }}
-      run: exit "${CODE:-1}"

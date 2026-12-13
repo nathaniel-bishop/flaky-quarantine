@@ -13,9 +13,14 @@ export interface Loaded {
 
 export interface Store {
   /** Throws where the state cannot be reached. */
-  load(): Loaded;
+  load(): Loaded | Promise<Loaded>;
   /** Saves on top of `base`. False where the state has moved on since it was loaded: load again and retry. */
   save(state: State, base: string | undefined, message: string): boolean;
+}
+
+/** A store that is read at once, as git and a file are. */
+export interface SyncStore extends Store {
+  load(): Loaded;
 }
 
 export const STATE_FILE = 'state.json';
@@ -27,12 +32,43 @@ function parseState(text: string): State {
 }
 
 /** The state in a local file: for a store of your own (a cache, a bucket), and for trying things out. */
-export function fileStore(path: string): Store {
+export function fileStore(path: string): SyncStore {
   return {
     load: () => ({ state: existsSync(path) ? parseState(readFileSync(path, 'utf8')) : emptyState() }),
     save: (state) => {
       writeJson(path, state);
       return true;
+    },
+  };
+}
+
+/**
+ * The state as GitHub's API serves it to a token: for a job that only reads. Its checkout may keep no credentials for
+ * git to fetch with (`persist-credentials: false`), and reading this way starts no git at all. `env` names the
+ * repository, as GitHub Actions does.
+ */
+export function gitHubReader(
+  env: NodeJS.ProcessEnv,
+  token: string,
+  branch: string,
+  fetchImpl: typeof fetch = fetch,
+): Pick<Store, 'load'> {
+  const api = env.GITHUB_API_URL || 'https://api.github.com';
+  const url = `${api}/repos/${env.GITHUB_REPOSITORY}/contents/${STATE_FILE}?ref=${encodeURIComponent(branch)}`;
+  return {
+    async load() {
+      const response = await fetchImpl(url, {
+        headers: {
+          accept: 'application/vnd.github.raw+json',
+          authorization: `Bearer ${token}`,
+          'user-agent': 'flaky-quarantine',
+          'x-github-api-version': '2022-11-28',
+        },
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (response.status === 404) return { state: emptyState() }; // no such branch yet
+      if (!response.ok) throw new Error(`GitHub: ${response.status} ${response.statusText}`);
+      return { state: parseState(await response.text()) };
     },
   };
 }
@@ -47,7 +83,7 @@ const IDENTITY = {
 const FETCH_TRIES = 5;
 
 /** The state on `branch` of `remote`, from the repository at `cwd`. */
-export function gitStore(cwd: string, remote: string, branch: string): Store {
+export function gitStore(cwd: string, remote: string, branch: string): SyncStore {
   const ref = `refs/heads/${branch}`;
   const git = (args: string[], input?: string): { ok: boolean; status: number | null; out: string; err: string } => {
     // No limit on the output: the state is read from git's, and may be large.

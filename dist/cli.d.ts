@@ -8,7 +8,14 @@ export interface Io {
     now?: () => Date;
     /** GitHub, for config `issues`. Made from the environment where not given. */
     github?: GitHub;
+    /** For reading the state through GitHub's API ({@link TOKEN}). */
+    fetch?: typeof fetch;
 }
+/**
+ * A GitHub token for `run --observations` to read the state with through GitHub's API, in place of git. The run
+ * action sets it. It is the tool's alone: the test command does not get it.
+ */
+export declare const TOKEN = "FLAKY_QUARANTINE_TOKEN";
 type Warn = (text: string) => void;
 /**
  * Applies `change` to the latest state and saves it: compare-and-swap, so where another job saved first the state is

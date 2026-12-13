@@ -82,10 +82,16 @@ jobs:
       - uses: nathaniel-bishop/flaky-quarantine/record@v0
 ```
 
-Inputs of the run action: `command`, `report` (one glob per line), `variant`, `config`, `working-directory`, and
-`mode` (`artifact`, the default, or `direct`). In a matrix, give each leg a `variant` that tells it apart, such as
+Inputs of the run action: `command`, `report` (one glob per line), `variant`, `config`, `working-directory`,
+`github-token` and `mode` (`artifact`, the default, or `direct`). In a matrix, give each leg a `variant` that tells it apart, such as
 `node-${{ matrix.node }}`; the operating system is told apart already. Two legs left alike fail at the upload, because
 flaky-quarantine would take them for one job.
+
+The test job reads the quarantined tests through GitHub's API, with the job's own token (`github-token`), so its
+checkout needs no credentials: `persist-credentials: false` works. The test command does not get the token.
+
+The actions are run by Node, with no shell of their own: on a Windows runner the test command runs as Node starts it
+(through `cmd`), not inside Git Bash or WSL.
 
 The record job does nothing on a pull request from a fork, whose token cannot write.
 
@@ -133,6 +139,9 @@ The same commands work anywhere the job can push one branch. GitLab's environmen
 says so, because a failure in one job and a pass in another would be taken for one flaky test. (That is also why a
 run on your own machine honours the quarantine and records nothing.) For least privilege, run tests with
 `--observations <file>`, then `flaky-quarantine record <file...>` in a job that can push.
+
+Under GitHub Actions without the action, a run with `--observations` reads the state through GitHub's API where
+`FLAKY_QUARANTINE_TOKEN` holds a token, and with git otherwise. The test command does not get that variable.
 
 ## Reports
 

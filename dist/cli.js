@@ -12,7 +12,12 @@ import { observe, readObservations, resultsOf } from './observations.js';
 import { runLines, runMarkdown, statuses, statusLines } from './report.js';
 import { expand, readReports } from './results.js';
 import { emptyState, exitCode, gate, prune, record } from './rules.js';
-import { fileStore, gitStore } from './store.js';
+import { fileStore, gitHubReader, gitStore } from './store.js';
+/**
+ * A GitHub token for `run --observations` to read the state with through GitHub's API, in place of git. The run
+ * action sets it. It is the tool's alone: the test command does not get it.
+ */
+export const TOKEN = 'FLAKY_QUARANTINE_TOKEN';
 const HELP = `Usage:
   flaky-quarantine run [options] [-- <test command>]   run the tests; fail only on a failure that is not quarantined
   flaky-quarantine record [options] <file...>          record observation files (globs) that run --observations wrote
@@ -28,6 +33,10 @@ Options:
   --sha, --branch, --job <value>   the run's commit, branch and job, where the CI's environment does not say
   --dry-run             decide the exit code, record nothing
   --json                status: print JSON
+
+Environment:
+  FLAKY_QUARANTINE_TOKEN   run --observations under GitHub Actions: a token to read the state with through GitHub's
+                           API, where the checkout keeps no credentials for git. Not passed on to the test command.
 
 Without a test command, run reads reports that are already there and exits 1 on a failure that is not quarantined.
 Give it --exit-code too, and it decides as if it had run the command: a crash with no failed test stays a failure.
@@ -56,7 +65,8 @@ const quote = (arg) => (/^[\w@%+=:,./\\-]+$/.test(arg) ? arg : `"${arg.replace(/
  * Windows, where `npm` is `npm.cmd` and only the shell runs it, so each is quoted for it.
  */
 function exec(command, io) {
-    const options = { stdio: 'inherit', cwd: io.cwd, env: io.env };
+    const { [TOKEN]: _ours, ...env } = io.env;
+    const options = { stdio: 'inherit', cwd: io.cwd, env };
     const [program = '', ...args] = command;
     const done = command.length === 1
         ? spawnSync(program, { ...options, shell: true })
@@ -104,7 +114,7 @@ export async function save(store, loaded, change, message, issues, warn) {
             }
             if (attempt === SAVE_TRIES)
                 throw new Error('other jobs kept writing it');
-            loaded = store.load();
+            loaded = await store.load();
         }
     }
     catch (error) {
@@ -161,9 +171,12 @@ async function run(flags, command, io) {
     }
     const now = nowOf(io);
     const store = storeOf(flags, config, io);
+    // A run that only reads (what it saw goes to a file) reads through GitHub's API where it was given a token.
+    const token = io.env[TOKEN];
+    const reads = flags.observations !== undefined && flags.state === undefined && token && io.env.GITHUB_REPOSITORY;
     let loaded;
     try {
-        loaded = store.load();
+        loaded = await (reads ? gitHubReader(io.env, token, config.stateBranch, io.fetch) : store).load();
     }
     catch (error) {
         // Fail safe: with no state nothing is quarantined but the config's own list.
@@ -232,7 +245,7 @@ async function recordFiles(flags, patterns, io) {
     const store = storeOf(flags, config, io);
     let loaded;
     try {
-        loaded = store.load();
+        loaded = await store.load();
     }
     catch (error) {
         warn(`the state could not be read, so nothing was recorded (${error.message})`);
@@ -248,9 +261,9 @@ async function recordFiles(flags, patterns, io) {
     await recordRuns(runs, info, store, loaded, config, io, nowOf(io));
     return 0;
 }
-function status(flags, io) {
+async function status(flags, io) {
     const config = loadConfig(flags.config, io.cwd);
-    const state = prune(storeOf(flags, config, io).load().state, config, nowOf(io));
+    const state = prune((await storeOf(flags, config, io).load()).state, config, nowOf(io));
     const tests = statuses(state, config);
     if (flags.json)
         io.out(JSON.stringify(tests, null, 2));
@@ -281,7 +294,7 @@ export async function main(argv, io) {
         if (verb === 'run')
             return await run(values, command, io);
         if (verb === 'status')
-            return status(values, io);
+            return await status(values, io);
         throw new Error(`unknown command "${verb}"`);
     }
     catch (error) {

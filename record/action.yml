@@ -25,48 +25,22 @@ inputs:
 runs:
   using: composite
   steps:
-    # A pull request from a fork gets a read-only token: there is nothing this job could write, so it does nothing.
-    - id: check
-      shell: bash
-      env:
-        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        REPO: ${{ github.repository }}
-      run: |
-        if [ -n "$HEAD_REPO" ] && [ "$HEAD_REPO" != "$REPO" ]; then
-          echo "::notice::flaky-quarantine: a pull request from a fork cannot write the state; nothing recorded."
-          echo "skip=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "skip=false" >> "$GITHUB_OUTPUT"
-        fi
-
-    - if: ${{ steps.check.outputs.skip == 'false' }}
-      uses: actions/download-artifact@v8
+    - uses: actions/download-artifact@v8
       with:
         # This attempt's only: a re-run's record job does not apply the first attempt's observations twice.
         pattern: flaky-quarantine-${{ github.run_attempt }}-*
         path: ${{ runner.temp }}/flaky-quarantine-record
 
-    - if: ${{ steps.check.outputs.skip == 'false' }}
-      shell: bash
+    # Run by Node, with no shell. The command line as it is built into this repository: nothing is downloaded.
+    - shell: node {0}
       working-directory: ${{ inputs.working-directory }}
       env:
         INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_OBSERVATIONS: ${{ runner.temp }}/flaky-quarantine-record
+        # A pull request from a fork gets a read-only token: the step then records nothing, and says so.
+        INPUT_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
         GITHUB_TOKEN: ${{ inputs.github-token }}
-        DIR: ${{ runner.temp }}/flaky-quarantine-record
       run: |
-        # Forward slashes, so that a Windows path is not read as glob escapes. Artifact names hold no glob characters.
-        files=()
-        if [ -d "$DIR" ]; then
-          while IFS= read -r file; do files+=("$file"); done < <(find "${DIR//\\//}" -type f -name '*.json')
-        fi
-        if [ "${#files[@]}" -eq 0 ]; then
-          echo "flaky-quarantine: no observations in this run; nothing to record."
-          exit 0
-        fi
-
-        # The CLI as it is built into this repository: nothing is downloaded.
-        cli=(node "$GITHUB_ACTION_PATH/../dist/bin.js")
-
-        args=(record)
-        [ -n "$INPUT_CONFIG" ] && args+=(--config "$INPUT_CONFIG")
-        "${cli[@]}" "${args[@]}" "${files[@]}"
+        import('node:url')
+          .then(({ pathToFileURL }) => import(pathToFileURL(process.env.GITHUB_ACTION_PATH + '/../dist/action.js').href))
+          .then(({ act }) => act('record'));

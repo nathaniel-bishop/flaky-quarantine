@@ -21,6 +21,33 @@ export function fileStore(path) {
         },
     };
 }
+/**
+ * The state as GitHub's API serves it to a token: for a job that only reads. Its checkout may keep no credentials for
+ * git to fetch with (`persist-credentials: false`), and reading this way starts no git at all. `env` names the
+ * repository, as GitHub Actions does.
+ */
+export function gitHubReader(env, token, branch, fetchImpl = fetch) {
+    const api = env.GITHUB_API_URL || 'https://api.github.com';
+    const url = `${api}/repos/${env.GITHUB_REPOSITORY}/contents/${STATE_FILE}?ref=${encodeURIComponent(branch)}`;
+    return {
+        async load() {
+            const response = await fetchImpl(url, {
+                headers: {
+                    accept: 'application/vnd.github.raw+json',
+                    authorization: `Bearer ${token}`,
+                    'user-agent': 'flaky-quarantine',
+                    'x-github-api-version': '2022-11-28',
+                },
+                signal: AbortSignal.timeout(30_000),
+            });
+            if (response.status === 404)
+                return { state: emptyState() }; // no such branch yet
+            if (!response.ok)
+                throw new Error(`GitHub: ${response.status} ${response.statusText}`);
+            return { state: parseState(await response.text()) };
+        },
+    };
+}
 const IDENTITY = {
     GIT_AUTHOR_NAME: 'flaky-quarantine',
     GIT_AUTHOR_EMAIL: 'flaky-quarantine@users.noreply.github.com',
