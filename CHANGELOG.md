@@ -17,7 +17,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
   nobody had registered.
 - The actions use `upload-artifact` and `download-artifact` by commit, not by tag.
 - A release makes the GitHub release and moves the major tag itself, and refuses a `dist/` that is not what the
-  source builds.
+  source builds. It publishes from an environment that takes only version tags.
 
 ### Fixed
 
