@@ -15,6 +15,9 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # npm trusts this workflow only in this environment, and the environment takes only version tags (a repository
+    # setting), which only an admin can make (a repository rule). See CONTRIBUTING.md.
+    environment: npm
     permissions:
       contents: read
       id-token: write # npm trusted publishing and provenance
