@@ -160,6 +160,21 @@ it('records the downloaded observations on the state branch, and nothing for a f
   ]);
 });
 
+it('keeps the state in a file of your own where the inputs name one, and asks GitHub nothing', async () => {
+  writeFileSync(join(dir, 'own.json'), JSON.stringify(quarantined()));
+  const ran = await step({ INPUT_COMMAND: 'node runner.mjs 1 a,b', INPUT_STATE: 'own.json' }, quarantined());
+  expect(ran.out).toContain('1 failed, 1 quarantined and ignored');
+  expect(ran.asked).toEqual([]);
+
+  const downloaded = join(dir, 'downloaded');
+  mkdirSync(downloaded);
+  copyFileSync(ran.outputs.observations ?? '', join(downloaded, 'observations.json'));
+  const env = { GITHUB_ACTIONS: 'true', GITHUB_SHA: 's1', GITHUB_REF_NAME: 'feature', INPUT_OBSERVATIONS: downloaded, INPUT_STATE: 'own.json' };
+  expect(await recordAction({ cwd: dir, env, out: () => {} })).toBe(0);
+  const state = JSON.parse(readFileSync(join(dir, 'own.json'), 'utf8')) as State;
+  expect(state.tests['t.test.ts > b']?.events).toMatchObject([{ kind: 'failed', branch: 'feature' }]);
+});
+
 it('says so where there is nothing to record', async () => {
   const lines: string[] = [];
   const code = await recordAction({

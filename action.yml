@@ -43,6 +43,12 @@ inputs:
       with git, as the checkout allows.
     required: false
     default: ${{ github.token }}
+  state:
+    description: >
+      A state file of your own, for a store that is not the git branch: the quarantined tests are read from it, and in
+      "direct" mode the run is recorded in it. Getting it there and back is up to the workflow. Empty: the state branch.
+    required: false
+    default: ''
   config:
     description: "The config file. Empty: flaky-quarantine.json, where there is one."
     required: false
@@ -72,6 +78,7 @@ runs:
         INPUT_VARIANT: ${{ inputs.variant }}
         INPUT_MODE: ${{ inputs.mode }}
         INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_STATE: ${{ inputs.state }}
         FLAKY_QUARANTINE_TOKEN: ${{ inputs.github-token }}
       run: |
         import('node:url')

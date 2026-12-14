@@ -13,6 +13,12 @@ function output(io: Io, name: string, value: string | number): void {
   if (io.env.GITHUB_OUTPUT) appendFileSync(io.env.GITHUB_OUTPUT, `${name}=${value}\n`);
 }
 
+/** `--config` and `--state`, where the inputs name them: the same for both actions. */
+function files(io: Io): string[] {
+  const [config, state] = [input(io, 'CONFIG'), input(io, 'STATE')];
+  return [...(config ? ['--config', config] : []), ...(state ? ['--state', state] : [])];
+}
+
 function refused(io: Io, why: string): number {
   io.out(`::error::flaky-quarantine: ${why}`);
   return 2;
@@ -25,7 +31,7 @@ export async function runAction(io: Io): Promise<number> {
   for (const glob of input(io, 'REPORT').split('\n')) if (glob.trim()) args.push('--report', glob.trim());
   const variant = input(io, 'VARIANT');
   if (variant) args.push('--variant', variant);
-  if (input(io, 'CONFIG')) args.push('--config', input(io, 'CONFIG'));
+  args.push(...files(io));
 
   const mode = input(io, 'MODE') || 'artifact';
   if (mode === 'artifact') {
@@ -71,18 +77,18 @@ export async function recordAction(io: Io): Promise<number> {
     return 0;
   }
   const dir = input(io, 'OBSERVATIONS');
-  const files = !existsSync(dir)
+  const observed = !existsSync(dir)
     ? []
     : readdirSync(dir, { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
         // Forward slashes, so that a Windows path is not read as glob escapes. Artifact names hold no glob characters.
         .map((entry) => join(entry.parentPath, entry.name).replace(/\\/g, '/'))
         .sort();
-  if (files.length === 0) {
+  if (observed.length === 0) {
     io.out('flaky-quarantine: no observations in this run; nothing to record.');
     return 0;
   }
-  return main(['record', ...(input(io, 'CONFIG') ? ['--config', input(io, 'CONFIG')] : []), ...files], io);
+  return main(['record', ...files(io), ...observed], io);
 }
 
 /** An action's step, from the environment and folder it runs in. */

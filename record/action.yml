@@ -6,11 +6,18 @@ branding:
   color: gray-dark
 
 # The job that uses this needs `contents: write` (and `issues: write` with config "issues"), the repository checked
-# out with its credentials, `needs:` the test jobs, and `if: ${{ !cancelled() }}` so it runs when they fail.
+# out with its credentials, `needs:` the test jobs, and `if: ${{ !cancelled() }}` so it runs when they fail. With
+# `state` it pushes nothing, and `contents: read` is enough.
 
 inputs:
   config:
     description: "The config file. Empty: flaky-quarantine.json, where there is one."
+    required: false
+    default: ''
+  state:
+    description: >
+      A state file of your own, for a store that is not the git branch: the observations are recorded in it, and
+      nothing is pushed. Getting it there and back is up to the workflow. Empty: the state branch.
     required: false
     default: ''
   working-directory:
@@ -36,6 +43,7 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_STATE: ${{ inputs.state }}
         INPUT_OBSERVATIONS: ${{ runner.temp }}/flaky-quarantine-record
         # A pull request from a fork gets a read-only token: the step then records nothing, and says so.
         INPUT_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}

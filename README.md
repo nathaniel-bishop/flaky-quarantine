@@ -86,7 +86,7 @@ jobs:
 ```
 
 Inputs of the run action: `command`, `report` (one glob per line), `variant`, `config`, `working-directory`,
-`github-token` and `mode` (`artifact`, the default, or `direct`). In a matrix, give each leg a `variant` that tells it apart, such as
+`github-token`, `state` ([a state file of your own](#the-state-somewhere-else)) and `mode` (`artifact`, the default, or `direct`). In a matrix, give each leg a `variant` that tells it apart, such as
 `node-${{ matrix.node }}`; the operating system is told apart already. Two legs left alike fail at the upload, because
 flaky-quarantine would take them for one job.
 
@@ -146,6 +146,47 @@ run on your own machine honours the quarantine and records nothing.) For least p
 Under GitHub Actions without the action, a run with `--observations` reads the state through GitHub's API where
 `FLAKY_QUARANTINE_TOKEN` holds a token, and with git otherwise. The test command does not get that variable.
 
+### The state somewhere else
+
+The state is one JSON file, and the git branch is only where flaky-quarantine keeps it unless told otherwise. With the
+actions' `state` input, or `--state <file>` on the command line, it reads and writes a file you name instead. Getting
+that file from your store and back is the workflow's part: a bucket, another repository, anything that holds a file.
+
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      # No file yet is an empty state.
+      - run: aws s3 cp s3://my-bucket/flaky-quarantine/state.json "$RUNNER_TEMP/state.json" || true
+      - uses: nathaniel-bishop/flaky-quarantine@v0
+        with:
+          command: npm test
+          state: ${{ runner.temp }}/state.json
+
+  flaky-quarantine:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: aws s3 cp s3://my-bucket/flaky-quarantine/state.json "$RUNNER_TEMP/state.json" || true
+      - uses: nathaniel-bishop/flaky-quarantine/record@v0
+        with:
+          state: ${{ runner.temp }}/state.json
+      - run: aws s3 cp "$RUNNER_TEMP/state.json" s3://my-bucket/flaky-quarantine/state.json
+```
+
+No job then needs `contents: write`, and there is no state branch.
+
+What you take on is the writing. flaky-quarantine does not lock a file of your own: two record jobs that run at once
+both read the old file, and the one that uploads last overwrites what the other recorded. Nothing breaks, and what is
+lost is one run's failures, which a flaky test will repeat. To lose nothing, let one record job run at a time, or
+upload only where the stored file has not changed since it was read. The git branch does that by itself, which is
+why it is the default.
+
 ## Reports
 
 Each row was checked against a real report from that runner ([how](test/fixtures/reports/README.md)).
@@ -184,7 +225,7 @@ flaky-quarantine status [--json]                     list the tests that have fa
 | `--exit-code <n>` | Without a test command: the exit code of the test command, which ran in a step of its own. |
 | `--variant <name>` | What tells this job from others of the same name, such as a matrix's Node version. |
 | `--sha`, `--branch`, `--job` | The run's commit, branch and job, where the CI's environment does not say. |
-| `--state <file>` | Keep the state in a local file instead of the git branch. |
+| `--state <file>` | Keep the state in a local file instead of the git branch: [the state somewhere else](#the-state-somewhere-else). |
 | `--dry-run` | Decide the exit code, record nothing. |
 | `--config <file>` | Default: `flaky-quarantine.json`, where there is one. |
 
@@ -248,7 +289,8 @@ them.
 
 - **Only what goes wrong is kept.** A test that passes leaves no trace, so the state holds a few tests, most runs
   write nothing, and there is nothing to prune or host.
-- **The state is a git branch.** One file, `state.json`, on `flaky-tests`. Each change is a commit made with git's
+- **The state is a git branch,** unless you [keep it somewhere else](#the-state-somewhere-else). One file,
+  `state.json`, on `flaky-tests`. Each change is a commit made with git's
   plumbing, so the working tree is never touched and the branch's log is the audit trail. Two jobs that write at once
   do not lose anything: a push that is not on top of the latest state is refused, and the job loads and tries again.
 - **The same code is the same git tree.** The tree is read with git from the checkout, in the job that records. Where

@@ -67,10 +67,23 @@ jobs:
           test-outcome: ${{ steps.tests.outcome }}
           report: reports/junit.xml
           variant: crashed
+      # A state file of the workflow's own: read from, and in direct mode written to.
+      - id: own
+        uses: ./
+        continue-on-error: true
+        with:
+          command: node test/fixtures/action/runner.mjs 1 a
+          report: reports/junit.xml
+          variant: own
+          mode: direct
+          state: ${{ runner.temp }}/own-state.json
+      - name: The failure is in that file
+        shell: bash
+        run: grep -F '"t.test.ts > a"' "$RUNNER_TEMP/own-state.json"
       - name: Each use ended as its tests did
         if: >-
           ${{ steps.pass.outputs.exit-code != '0' || steps.fail.outcome != 'failure' || steps.fail.outputs.exit-code != '1'
-          || steps.crashed.outcome != 'failure' || steps.crashed.outputs.exit-code != '1' }}
+          || steps.crashed.outcome != 'failure' || steps.crashed.outputs.exit-code != '1' || steps.own.outcome != 'failure' }}
         run: exit 1
 
   record:

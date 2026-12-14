@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The `state` input of both actions: a state file of the workflow's own, as `--state` is on the command line, for a
+  store that is not the git branch. The README says how, and what the workflow then takes on.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added
