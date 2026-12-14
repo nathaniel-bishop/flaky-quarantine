@@ -8,8 +8,14 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request ends the run of the one before it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +38,7 @@ jobs:
 
   # The actions themselves, as a workflow uses them, on each system's own runner.
   action:
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -87,6 +94,7 @@ jobs:
         run: exit 1
 
   record:
+    timeout-minutes: 5
     needs: action
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest

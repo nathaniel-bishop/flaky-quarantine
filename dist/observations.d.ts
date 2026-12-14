@@ -1,5 +1,5 @@
 import type { Outcome, Results } from './results.js';
-import type { State } from './rules.js';
+import { type State } from './rules.js';
 export type Observed = Exclude<Outcome, 'skipped'>;
 export interface Observations {
     version: 1;

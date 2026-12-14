@@ -2,6 +2,7 @@
 // (or writes it to a file, for `record` to apply in a job that may write); `status` lists what is known.
 import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { runInfo } from './ci.js';
@@ -35,6 +36,7 @@ const HELP = `Usage:
   flaky-quarantine run [options] [-- <test command>]   run the tests; fail only on a failure that is not quarantined
   flaky-quarantine record [options] <file...>          record observation files (globs) that run --observations wrote
   flaky-quarantine status [--json]                     list the tests that have failed or flaked lately
+  flaky-quarantine --version | --help
 
 Options:
   --report <glob>       report files to read: JUnit XML, or flaky-quarantine JSON (repeatable; default: the config's "reports")
@@ -53,7 +55,10 @@ Environment:
 
 Without a test command, run reads reports that are already there and exits 1 on a failure that is not quarantined.
 Give it --exit-code too, and it decides as if it had run the command: a crash with no failed test stays a failure.
-record exits 0 whatever happens to the state: it warns instead.`;
+record exits 0 whatever happens to the state: it warns instead.
+
+Exit codes: run exits with the test command's own code, or 0 where every failed test is quarantined; without a
+command, 1 on a failure that is not quarantined. 2 is a mistake in the command line or the config.`;
 
 const OPTIONS = {
   report: { type: 'string', multiple: true },
@@ -68,6 +73,7 @@ const OPTIONS = {
   'dry-run': { type: 'boolean' },
   json: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
+  version: { type: 'boolean', short: 'v' },
 } as const;
 
 type Flags = ReturnType<typeof parseArgs<{ options: typeof OPTIONS }>>['values'];
@@ -315,9 +321,15 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
       allowPositionals: true,
     });
     const [verb, ...rest] = positionals;
-    if (values.help || verb === undefined) {
+    if (values.version) {
+      // The package's own, beside the built files in the package and in the repository alike.
+      io.out((createRequire(import.meta.url)('../package.json') as { version: string }).version);
+      return 0;
+    }
+    const asked = values.help || verb === 'help';
+    if (asked || verb === undefined) {
       io.out(HELP);
-      return values.help ? 0 : 2;
+      return asked ? 0 : 2;
     }
     if (verb === 'record') return await recordFiles(values, rest, io);
     if (rest.length > 0) throw new Error(`unexpected "${rest[0]}": put the test command after --`);

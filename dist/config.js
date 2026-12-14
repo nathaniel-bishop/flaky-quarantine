@@ -31,10 +31,20 @@ export function loadConfig(path, cwd) {
         return DEFAULTS;
     if (!existsSync(file))
         throw new Error(`no config at ${file}`);
-    const given = JSON.parse(readFileSync(file, 'utf8'));
+    let given;
+    try {
+        given = JSON.parse(readFileSync(file, 'utf8'));
+    }
+    catch (error) {
+        throw new Error(`${file}: ${error.message}`);
+    }
+    if (typeof given !== 'object' || given === null || Array.isArray(given))
+        throw new Error(`${file}: must be a JSON object`);
     const config = { ...DEFAULTS };
     for (const [key, value] of Object.entries(given)) {
-        const standard = DEFAULTS[key];
+        if (key === '$schema')
+            continue; // an editor's, not ours
+        const standard = Object.hasOwn(DEFAULTS, key) ? DEFAULTS[key] : undefined;
         if (standard === undefined)
             throw new Error(`${file}: unknown key "${key}"`);
         const fits = Array.isArray(standard)
@@ -42,6 +52,8 @@ export function loadConfig(path, cwd) {
             : typeof value === typeof standard;
         if (!fits)
             throw new Error(`${file}: "${key}" must be ${Array.isArray(standard) ? 'a list of strings' : `a ${typeof standard}`}`);
+        if (typeof value === 'number' && !(Number.isFinite(value) && value >= 0))
+            throw new Error(`${file}: "${key}" must be 0 or more`);
         config[key] = value;
     }
     return config;

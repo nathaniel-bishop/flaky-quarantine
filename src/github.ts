@@ -6,7 +6,7 @@
 // is found again, by this process or by its title, not opened twice) and closed only after a save that dropped them.
 import type { Config } from './config.js';
 import { cell } from './report.js';
-import { autoQuarantined, type Event, type Issue, type State } from './rules.js';
+import { autoQuarantined, byId, type Event, type Issue, type State } from './rules.js';
 
 export interface GitHub {
   /** The open issues that carry {@link LABEL}. */
@@ -109,7 +109,7 @@ export function issueKeeper(github: GitHub, config: Config, warn: (text: string)
 
   return {
     async release(state) {
-      const next: State = { ...state, tests: { ...state.tests } };
+      const next: State = { ...state, tests: byId(state.tests) };
       const numbers = Object.values(state.tests).flatMap((test) => (test.issue ? [test.issue.number] : []));
       if (numbers.some((number) => !closed.has(number))) {
         // One request says which are open; only an issue that is not among them is asked after by itself.
@@ -133,7 +133,7 @@ export function issueKeeper(github: GitHub, config: Config, warn: (text: string)
     },
 
     async open(state) {
-      const next: State = { ...state, tests: { ...state.tests } };
+      const next: State = { ...state, tests: byId(state.tests) };
       let open: Map<string, Issue> | undefined;
       for (const [id, test] of Object.entries(state.tests)) {
         const had = mine.get(id);

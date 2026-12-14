@@ -3,7 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { toJson, writeJson } from './json.js';
-import { emptyState, type State } from './rules.js';
+import { byId, emptyState, type State } from './rules.js';
 
 export interface Loaded {
   state: State;
@@ -27,8 +27,8 @@ export const STATE_FILE = 'state.json';
 
 function parseState(text: string): State {
   const state = JSON.parse(text) as State;
-  if (state.version !== 1 || typeof state.tests !== 'object') throw new Error('not a flaky-quarantine state');
-  return state;
+  if (state?.version !== 1 || typeof state.tests !== 'object' || state.tests === null) throw new Error('not a flaky-quarantine state');
+  return { version: 1, tests: byId(state.tests) };
 }
 
 /** The state in a local file: for a store of your own (a cache, a bucket), and for trying things out. */
@@ -73,11 +73,14 @@ export function gitHubReader(
   };
 }
 
+// GitHub Actions' own bot, which GitHub shows as such. Not a name of this tool's: an address made of a name nobody
+// has registered would become whoever registers it.
+const BOT = { name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com' };
 const IDENTITY = {
-  GIT_AUTHOR_NAME: 'flaky-quarantine',
-  GIT_AUTHOR_EMAIL: 'flaky-quarantine@users.noreply.github.com',
-  GIT_COMMITTER_NAME: 'flaky-quarantine',
-  GIT_COMMITTER_EMAIL: 'flaky-quarantine@users.noreply.github.com',
+  GIT_AUTHOR_NAME: BOT.name,
+  GIT_AUTHOR_EMAIL: BOT.email,
+  GIT_COMMITTER_NAME: BOT.name,
+  GIT_COMMITTER_EMAIL: BOT.email,
 };
 
 const FETCH_TRIES = 5;

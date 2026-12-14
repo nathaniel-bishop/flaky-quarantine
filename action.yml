@@ -87,7 +87,8 @@ runs:
 
     # Also when the step above failed the job: a failure is what the record action is for.
     - if: ${{ !cancelled() && steps.run.outputs.artifact-name != '' }}
-      uses: actions/upload-artifact@v7
+      # A commit, not a tag: this runs in other people's workflows. Dependabot moves it.
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: ${{ steps.run.outputs.artifact-name }}
         path: ${{ steps.run.outputs.observations }}

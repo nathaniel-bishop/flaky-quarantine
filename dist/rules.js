@@ -12,7 +12,12 @@ const PENDING_DAYS = 3;
 /** This many failures in a row in one job on the stable branches, and a flaky test is broken. */
 const BROKEN_AFTER = 3;
 const MAX_EVENTS = 30;
-export const emptyState = () => ({ version: 1, tests: {} });
+/**
+ * An object to keep things by test id in. It has no prototype: a test may be named `constructor` or `__proto__`,
+ * which an ordinary object answers to before anything is put in it.
+ */
+export const byId = (from = {}) => Object.assign(Object.create(null), from);
+export const emptyState = () => ({ version: 1, tests: byId() });
 /**
  * The state without what has aged out: events past their time, and tests with no failure or flake left. A test's
  * flakes age out together, `days` after the last of them: while it still flakes anywhere, what proved it flaky stands.

@@ -61,16 +61,24 @@ A fixture is a real report, never a hand-written one: it shows what a runner act
 
 For the maintainer. The tag must name the version in `package.json`.
 
-1. Update `CHANGELOG.md` and the version in `package.json`.
-2. Tag `vX.Y.Z` and push the tag. `.github/workflows/release.yml` publishes to npm with provenance.
-3. When that workflow has finished, move the major tag the workflows use:
-   `git tag -f v0 vX.Y.Z && git push -f origin v0`.
+1. Update `CHANGELOG.md` and the version in `package.json`, and merge that to `main`.
+2. Tag that commit `vX.Y.Z` and push the tag.
+
+`.github/workflows/release.yml` does the rest: it checks that `dist/` is what the source builds, publishes to npm
+with provenance, makes the GitHub release from the version's part of the changelog, and moves the major tag the
+workflows use (`v0`). Should its last job fail, the package is out and the rest can be done by hand:
+`git tag -f v0 vX.Y.Z && git push -f origin v0`.
+
+Dependabot opens one pull request a month for the actions and one for the development dependencies. After an update
+of TypeScript, run `npm run build` on its branch and commit `dist/`.
 
 0.1.0 was published by hand, because npm accepts a trusted publisher only for a package that already exists.
 
-### Before the second release
+### The trusted publisher
 
-On npmjs.com, in the package's settings, add a trusted publisher: this repository, the workflow file `release.yml`,
-allowed to run `npm publish`. Do it when the release is ready: npm drops a trusted publisher that has not published
-within 2 days. `repository.url` in `package.json` must match the GitHub repository exactly, and the repository must
-be public for provenance.
+The release publishes with npm trusted publishing: no token is stored. npm knows this repository and the workflow file
+`release.yml` as the package's trusted publisher. npm may drop one that goes unused; where a release cannot sign in,
+add it again, on npmjs.com in the package's settings or with
+`npx npm@latest trust github flaky-quarantine --file release.yml --repository nathaniel-bishop/flaky-quarantine --allow-publish`.
+`repository.url` in `package.json` must match the GitHub repository exactly, and the repository must be public for
+provenance.

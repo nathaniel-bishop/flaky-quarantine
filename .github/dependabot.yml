@@ -1,0 +1,18 @@
+# One pull request a month for each: the actions the two actions and the workflows use, and the development
+# dependencies. There are no runtime dependencies. After a TypeScript update, run `npm run build` and commit dist/.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ['/', '/record']
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      development:
+        patterns: ['*']

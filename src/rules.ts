@@ -65,7 +65,13 @@ const PENDING_DAYS = 3;
 const BROKEN_AFTER = 3;
 const MAX_EVENTS = 30;
 
-export const emptyState = (): State => ({ version: 1, tests: {} });
+/**
+ * An object to keep things by test id in. It has no prototype: a test may be named `constructor` or `__proto__`,
+ * which an ordinary object answers to before anything is put in it.
+ */
+export const byId = <T>(from: Record<string, T> = {}): Record<string, T> => Object.assign(Object.create(null), from);
+
+export const emptyState = (): State => ({ version: 1, tests: byId() });
 
 /**
  * The state without what has aged out: events past their time, and tests with no failure or flake left. A test's

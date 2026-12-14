@@ -1,5 +1,5 @@
 import { cell } from './report.js';
-import { autoQuarantined } from './rules.js';
+import { autoQuarantined, byId } from './rules.js';
 /** On every issue flaky-quarantine opens: the issues it lists to find one that another job has just opened. */
 export const LABEL = 'flaky-quarantine';
 /** GitHub's REST API, for the repository the environment names. Throws where it names none, or no token. */
@@ -73,7 +73,7 @@ export function issueKeeper(github, config, warn) {
     const failed = (what, error) => warn(`${what} (${error.message})`);
     return {
         async release(state) {
-            const next = { ...state, tests: { ...state.tests } };
+            const next = { ...state, tests: byId(state.tests) };
             const numbers = Object.values(state.tests).flatMap((test) => (test.issue ? [test.issue.number] : []));
             if (numbers.some((number) => !closed.has(number))) {
                 // One request says which are open; only an issue that is not among them is asked after by itself.
@@ -101,7 +101,7 @@ export function issueKeeper(github, config, warn) {
             return next;
         },
         async open(state) {
-            const next = { ...state, tests: { ...state.tests } };
+            const next = { ...state, tests: byId(state.tests) };
             let open;
             for (const [id, test] of Object.entries(state.tests)) {
                 const had = mine.get(id);

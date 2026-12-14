@@ -20,7 +20,7 @@ const ENTITIES: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"'
 
 function decode(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (all, ref: string) => {
-    if (!ref.startsWith('#')) return ENTITIES[ref] ?? all;
+    if (!ref.startsWith('#')) return Object.hasOwn(ENTITIES, ref) ? ENTITIES[ref]! : all;
     const code = /^#x/i.test(ref) ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10);
     return code <= 0x10ffff ? String.fromCodePoint(code) : all;
   });

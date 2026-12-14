@@ -12,7 +12,7 @@ const ENTITIES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 function decode(text) {
     return text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (all, ref) => {
         if (!ref.startsWith('#'))
-            return ENTITIES[ref] ?? all;
+            return Object.hasOwn(ENTITIES, ref) ? ENTITIES[ref] : all;
         const code = /^#x/i.test(ref) ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10);
         return code <= 0x10ffff ? String.fromCodePoint(code) : all;
     });
