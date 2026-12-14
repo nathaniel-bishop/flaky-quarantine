@@ -5,6 +5,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- README: quarantine by commit, for a team that wants a person to decide each quarantine. Nothing new in the tool:
+  observe mode and the `always` list, said as a way to work.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

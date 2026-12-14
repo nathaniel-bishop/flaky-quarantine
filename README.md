@@ -33,6 +33,29 @@ ignored except the tests you put in `always`.
 When the list looks right, remove the key (the default is `true`). From then on a failure of a quarantined test no
 longer fails the run.
 
+### Or quarantine by commit
+
+A team that wants a person to decide each quarantine can stay in observe mode for good. flaky-quarantine still finds
+the flaky tests, and what is quarantined is the `always` list in `flaky-quarantine.json`, changed in a pull request
+like any other code:
+
+```json
+{
+  "autoQuarantine": false,
+  "always": ["src/cart.test.ts > cart > adds an item"]
+}
+```
+
+A failed test that is proven flaky then still fails the run, and the log says
+`proven flaky, not ignored: autoQuarantine is off`. This prints the proven ones as a list to paste into `always`:
+
+```sh
+npx flaky-quarantine status --json | jq '[.[] | select(.status == "flaky") | .id]'
+```
+
+What it costs: a flaky test keeps failing runs until that pull request merges, and it stays quarantined until
+someone takes the line out. Nothing is released by itself after `days`, as it is with auto-quarantine on.
+
 ## What it does
 
 **One definition.** A test is flaky when it has passed and failed on the same code. flaky-quarantine sees that two ways:
