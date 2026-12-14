@@ -25,15 +25,8 @@ export interface Event {
   url?: string;
 }
 
-/** A GitHub issue: the one opened for a quarantined test, with config `issues`. */
-export interface Issue {
-  number: number;
-  url: string;
-}
-
 export interface TestRecord {
   events: Event[];
-  issue?: Issue;
 }
 
 export interface State {
@@ -88,10 +81,9 @@ export function prune(state: State, config: Config, now: Date): State {
       const pending = event.kind === 'failed' && !matches(config.stableBranches, event.branch);
       return age(event.at) <= (pending ? Math.min(PENDING_DAYS, config.days) : config.days);
     });
-    // Copies: what is made of the result never writes into the state it was made from. A test that goes takes its issue
-    // with it: that is how the issue is known to be closed.
+    // Copies: what is made of the result never writes into the state it was made from.
     if (events.some((event) => event.kind !== 'passed')) {
-      next.tests[id] = { events: events.map((event) => ({ ...event })), ...(test.issue ? { issue: { ...test.issue } } : {}) };
+      next.tests[id] = { events: events.map((event) => ({ ...event })) };
     }
   }
   return next;

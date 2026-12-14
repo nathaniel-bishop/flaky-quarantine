@@ -5,11 +5,9 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { runInfo } from '../src/ci.js';
 import { main, save, type Io } from '../src/cli.js';
-import { issueKeeper } from '../src/github.js';
 import { DEFAULTS, loadConfig } from '../src/config.js';
 import type { State } from '../src/rules.js';
 import type { Store } from '../src/store.js';
-import { fakeGitHub } from './fake-github.js';
 
 let dir: string;
 
@@ -172,8 +170,8 @@ it('reads the config, and says what is wrong with it', async () => {
   expect(await refused('[]')).toContain('must be a JSON object');
   // A mistake in the JSON names the file it is in.
   expect(await refused('{ days: 3 }')).toMatch(/flaky-quarantine\.json: .*JSON/s);
-  // An editor's "$schema" is no key of ours, and no error.
-  writeFileSync(join(dir, 'flaky-quarantine.json'), JSON.stringify({ $schema: './schema.json', days: 7 }));
+  // An editor's "$schema" is no key of ours, and no error. Nor is "issues", which was one until 0.3.0.
+  writeFileSync(join(dir, 'flaky-quarantine.json'), JSON.stringify({ $schema: './schema.json', issues: true, days: 7 }));
   expect((await cli('status', '--state', 'state.json')).code).toBe(0);
   rmSync(join(dir, 'flaky-quarantine.json'));
 });
@@ -247,7 +245,7 @@ it('explains itself', async () => {
   expect(await cli('run', 'npm', 'test')).toMatchObject({ code: 2, out: expect.stringContaining('after --') });
 });
 
-const stateIn = (file: string): { tests: Record<string, { events: Array<{ kind: string; sha: string; branch: string; job: string }>; issue?: { number: number } }> } =>
+const stateIn = (file: string): { tests: Record<string, { events: Array<{ kind: string; sha: string; branch: string; job: string }> }> } =>
   JSON.parse(readFileSync(join(dir, file), 'utf8'));
 
 it('splits reading from writing: run writes observations and never the state, record applies them', async () => {
@@ -312,50 +310,7 @@ it('lists a proven flaky test that still fails when auto-quarantine is off', asy
   rmSync(join(dir, 'flaky-quarantine.json'));
 });
 
-it('opens an issue for a quarantined test, links it in the job summary, and closes it when the test is released', async () => {
-  writeFileSync(join(dir, 'flaky-quarantine.json'), JSON.stringify({ reports: ['junit.xml'], issues: true }));
-  const github = fakeGitHub();
-  const env = { ...LOCAL, GITHUB_STEP_SUMMARY: join(dir, 'summary.md') };
-  const issued = (sha: string, ...runner: string[]): Promise<Ran> =>
-    cliWith({ github, env }, 'run', '--state', 'issues.json', '--job', 'test', '--sha', sha, '--branch', 'main', '--', 'node', 'runner.mjs', ...runner);
-
-  await issued('s1', '1', 'a');
-  expect(github.issues).toEqual([]); // failed once: not quarantined yet
-  await issued('s1', '0');
-  expect(github.issues.map((issue) => issue.title)).toEqual(['Flaky test: t.test.ts > a']);
-  expect(stateIn('issues.json').tests['t.test.ts > a']?.issue?.number).toBe(1);
-
-  const ignored = await issued('s2', '1', 'a');
-  expect(ignored.code).toBe(0);
-  expect(ignored.out).toContain('issue https://github.example/o/r/issues/1)');
-  expect(readFileSync(join(dir, 'summary.md'), 'utf8')).toContain('[#1](https://github.example/o/r/issues/1)');
-  expect(github.issues).toHaveLength(1);
-
-  // A person closes the issue: the next record releases the test, and the run after it fails again.
-  github.issues[0]!.open = false;
-  expect((await issued('s3', '1', 'a')).code).toBe(0);
-  expect(stateIn('issues.json').tests['t.test.ts > a']).toMatchObject({ events: [{ kind: 'failed', sha: 's3' }] });
-  expect(stateIn('issues.json').tests['t.test.ts > a']?.issue).toBeUndefined();
-  expect((await issued('s4', '1', 'a')).code).toBe(1);
-
-  // Quiet for the configured days: released, and the issue it gets on flaking again is closed, saying so.
-  await issued('s3', '0');
-  expect(github.issues.filter((issue) => issue.open).map((issue) => issue.number)).toEqual([2]);
-  await cliWith({ github, env, now: () => new Date(Date.now() + 15 * 24 * 60 * 60 * 1000) }, 'record', '--state', 'issues.json', 'none-*.json');
-  expect(stateIn('issues.json').tests).toEqual({});
-  expect(github.issues[1]).toMatchObject({ open: false, comments: [expect.stringContaining('No flake in 14 days')] });
-  rmSync(join(dir, 'flaky-quarantine.json'));
-});
-
-it('warns, and still gates, where issues are on but GitHub is not configured', async () => {
-  writeFileSync(join(dir, 'flaky-quarantine.json'), JSON.stringify({ reports: ['junit.xml'], issues: true }));
-  const unconfigured = await run(['--sha', 's9', '--branch', 'feature'], '1', 'b');
-  expect(unconfigured.code).toBe(1);
-  expect(unconfigured.out).toContain('flaky-quarantine: warning: no issues are kept: issues need GITHUB_REPOSITORY and GITHUB_TOKEN or GH_TOKEN');
-  rmSync(join(dir, 'flaky-quarantine.json'));
-});
-
-it('keeps one issue, and its number, through a save that is refused and retried on a newer state', async () => {
+it('makes the change again on a newer state where a save is refused', async () => {
   const flake = { at: new Date().toISOString(), kind: 'flaky' as const, sha: 's', branch: 'main', job: 'j' };
   const older: State = { version: 1, tests: { a: { events: [flake] } } };
   const newer: State = { version: 1, tests: { a: { events: [flake] }, b: { events: [{ ...flake, kind: 'failed' }] } } };
@@ -367,12 +322,10 @@ it('keeps one issue, and its number, through a save that is refused and retried 
       return base === 'newer';
     },
   };
-  const github = fakeGitHub();
   const warnings: string[] = [];
   const warn = (text: string): void => void warnings.push(text);
-  await save(store, { state: older, base: 'older' }, (state) => state, 'm', issueKeeper(github, DEFAULTS, warn), warn);
-  expect(github.issues).toHaveLength(1);
-  expect(saved.map((state) => Object.keys(state.tests))).toEqual([['a'], ['a', 'b']]);
-  expect(saved.map((state) => state.tests.a?.issue?.number)).toEqual([1, 1]);
+  const change = (state: State): State => ({ ...state, tests: { ...state.tests, c: { events: [flake] } } });
+  await save(store, { state: older, base: 'older' }, change, 'm', warn);
+  expect(saved.map((state) => Object.keys(state.tests))).toEqual([['a', 'c'], ['a', 'b', 'c']]);
   expect(warnings).toEqual([]);
 });

@@ -21,8 +21,6 @@ export interface Config {
      * gotestsum's `--rerun-fails`. Off, the worse of the two stands.
      */
     duplicatesAreRetries: boolean;
-    /** Whether each quarantined test gets a GitHub issue, closed when it is released. Closing it releases the test. */
-    issues: boolean;
 }
 export declare const DEFAULTS: Config;
 export declare const CONFIG_FILE = "flaky-quarantine.json";

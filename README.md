@@ -97,14 +97,14 @@ jobs:
 | `config` | `flaky-quarantine.json` | The config file. |
 | `working-directory` | `.` | Where to run, relative to the workspace. |
 
-Its one output is `exit-code`, the exit code flaky-quarantine decided. The record action takes `config`, `state`,
-`working-directory` and `github-token` (for config `issues`).
+Its one output is `exit-code`, the exit code flaky-quarantine decided. The record action takes `config`, `state`
+and `working-directory`.
 
 | Job | Permissions |
 | --- | --- |
 | Tests, mode `artifact` | `contents: read` |
 | Tests, mode `direct` | `contents: write` |
-| Record | `contents: write`, and `issues: write` with config `issues` |
+| Record | `contents: write` |
 
 In a matrix, give each leg a `variant`; the operating system is told apart already. Two legs left alike fail at the
 upload, because flaky-quarantine would take them for one job.
@@ -265,6 +265,19 @@ npx flaky-quarantine run --exit-code $code
 `record` takes the commit and branch from its own environment and accepts globs. It never fails a workflow over
 bookkeeping: if it cannot save, it warns and exits 0. Only a usage error (no file given, a bad config) exits 2.
 
+### Issues for quarantined tests
+
+flaky-quarantine opens no issues. `status --json` prints each test with its `id`, `status`, `quarantined`, `flakes`,
+`failures`, `last` and `url`, and a step of your own can do what your team wants with that. For example, an issue
+for each quarantined test that has none, with GitHub's `gh` and `jq`:
+
+```sh
+npx flaky-quarantine status --json | jq -r '.[] | select(.quarantined) | .id' | while read -r id; do
+  open=$(gh issue list --state open --search "in:title \"Flaky test: $id\"" --json number --jq length)
+  [ "$open" = 0 ] && gh issue create --title "Flaky test: $id" --body "Quarantined as flaky by flaky-quarantine."
+done
+```
+
 ## Config
 
 `flaky-quarantine.json` at the repository's root, found from any folder inside it. Every key is optional; these are
@@ -281,8 +294,7 @@ the defaults.
   "maxFailures": 20,
   "always": [],
   "never": [],
-  "duplicatesAreRetries": false,
-  "issues": false
+  "duplicatesAreRetries": false
 }
 ```
 
@@ -299,10 +311,6 @@ the defaults.
   failure is a flake) instead of two tests. Only for runners that write each try as a test case of its own and cannot
   have two tests of one name in a suite, which is gotestsum's `--rerun-fails`. Elsewhere it can take a failing test
   and a passing one of the same name for one flaky test.
-- `issues`: one GitHub issue per test quarantined on its own evidence (none for `always`, none in observe mode),
-  opened when the state is recorded and closed when the test has been quiet for `days`. Closing the issue yourself
-  releases the test at the next recording, so one more run may still ignore it. Needs `issues: write` and a token
-  (the record action passes the job's); without them it warns and carries on.
 
 A test's id is its file or class, then its name: `src/cart.test.ts > cart > adds an item`. `flaky-quarantine status` prints
 them.
@@ -328,6 +336,8 @@ The rules follow what the hosted services agree on: pass and fail on the same co
 - Not a service: no server, no account, no dashboard.
 - No failure rates or analytics. Passes are not recorded, so there is no rate to show.
 - No AI root-cause analysis. It says which tests are flaky, not why.
+- No issues, tickets or chat messages. `flaky-quarantine status --json` lists what it knows for a script of your own:
+  [an example](#issues-for-quarantined-tests).
 - Not a test runner and not a retry tool. Your runner runs and retries the tests; flaky-quarantine reads what it reports.
 
 ## Known limits

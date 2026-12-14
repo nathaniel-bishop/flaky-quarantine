@@ -12,7 +12,6 @@ export const DEFAULTS = {
     always: [],
     never: [],
     duplicatesAreRetries: false,
-    issues: false,
 };
 export const CONFIG_FILE = 'flaky-quarantine.json';
 /** The repository's `flaky-quarantine.json`: in `cwd` or the nearest folder above it, no further up than the repository's root. */
@@ -42,8 +41,9 @@ export function loadConfig(path, cwd) {
         throw new Error(`${file}: must be a JSON object`);
     const config = { ...DEFAULTS };
     for (const [key, value] of Object.entries(given)) {
-        if (key === '$schema')
-            continue; // an editor's, not ours
+        // An editor's "$schema" is not ours. "issues" was, until 0.3.0: a config that still has it is not an error.
+        if (key === '$schema' || key === 'issues')
+            continue;
         const standard = Object.hasOwn(DEFAULTS, key) ? DEFAULTS[key] : undefined;
         if (standard === undefined)
             throw new Error(`${file}: unknown key "${key}"`);

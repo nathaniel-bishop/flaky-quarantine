@@ -7,7 +7,6 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { runInfo } from './ci.js';
 import { loadConfig, type Config } from './config.js';
-import { gitHub, issueKeeper, NO_ISSUES, type GitHub, type Issues } from './github.js';
 import { writeJson } from './json.js';
 import { observe, readObservations, resultsOf, type Observations } from './observations.js';
 import { runLines, runMarkdown, statuses, statusLines } from './report.js';
@@ -20,8 +19,6 @@ export interface Io {
   env: NodeJS.ProcessEnv;
   out: (line: string) => void;
   now?: () => Date;
-  /** GitHub, for config `issues`. Made from the environment where not given. */
-  github?: GitHub;
   /** For reading the state through GitHub's API ({@link TOKEN}). */
   fetch?: typeof fetch;
 }
@@ -116,37 +113,23 @@ function warner(io: Io): Warn {
   return (text) => io.out(`::warning::${escape(`flaky-quarantine: ${text}`)}`);
 }
 
-function issuesOf(config: Config, io: Io, warn: Warn): Issues {
-  if (!config.issues) return NO_ISSUES;
-  try {
-    return issueKeeper(io.github ?? gitHub(io.env), config, warn);
-  } catch (error) {
-    warn(`no issues are kept: ${(error as Error).message}`);
-    return NO_ISSUES;
-  }
-}
-
 /**
  * Applies `change` to the latest state and saves it: compare-and-swap, so where another job saved first the state is
- * loaded again and the change made again. Issues are kept on the way ({@link issueKeeper} says in what order). Never
- * throws: bookkeeping is never the reason a run fails, so what goes wrong is a warning.
+ * loaded again and the change made again. Never throws: bookkeeping is never the reason a run fails, so what goes
+ * wrong is a warning.
  */
 export async function save(
   store: Store,
   loaded: Loaded,
   change: (state: State) => State,
   message: string,
-  issues: Issues,
   warn: Warn,
 ): Promise<void> {
   try {
     for (let attempt = 1; ; attempt++) {
-      const next = await issues.open(change(await issues.release(loaded.state)));
+      const next = change(loaded.state);
       if (JSON.stringify(next) === JSON.stringify(loaded.state)) return;
-      if (store.save(next, loaded.base, message)) {
-        await issues.close(loaded.state, next);
-        return;
-      }
+      if (store.save(next, loaded.base, message)) return;
       if (attempt === SAVE_TRIES) throw new Error('other jobs kept writing it');
       loaded = await store.load();
     }
@@ -186,7 +169,7 @@ async function recordRuns(
       return next.state;
     }, prune(from, config, now));
   const jobs = [...new Set(runs.map((seen) => seen.job))].join(', ') || 'nothing';
-  await save(store, loaded, change, `flaky-quarantine: ${jobs} @ ${info.sha.slice(0, 7)}`, issuesOf(config, io, warn), warn);
+  await save(store, loaded, change, `flaky-quarantine: ${jobs} @ ${info.sha.slice(0, 7)}`, warn);
   for (const job of skipped) {
     warn(`more than ${config.maxFailures} tests failed or flaked in ${job}: not taken as evidence of flaky tests`);
   }

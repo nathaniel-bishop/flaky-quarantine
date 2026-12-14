@@ -16,7 +16,6 @@ const state: State = {
   tests: {
     auto: {
       events: [event('2026-12-01T00:00:00Z', 'flaky'), event('2026-12-05T00:00:00Z', 'flaky', 'https://ci.example/run/2')],
-      issue: { number: 12, url: 'https://github.example/o/r/issues/12' },
     },
     once: { events: [event('2026-12-03T00:00:00Z', 'flaky')] },
     broken: {
@@ -30,14 +29,14 @@ const state: State = {
   },
 };
 
-it('says why each failure is ignored: the evidence and the issue, or the config', () => {
+it('says why each failure is ignored: the evidence, or the config', () => {
   const verdict: Verdict = { failed: ['broken', 'plain'], ignored: ['auto', 'once', 'listed'], flaky: ['retried'] };
   const config = { ...DEFAULTS, always: ['listed'] };
   expect(runLines(verdict, state, config)).toEqual([
     'flaky-quarantine: 2 failed, 3 quarantined and ignored, 1 passed only on a retry',
     '  FAILED       broken  (broken: failing every time on the stable branches)',
     '  FAILED       plain',
-    '  QUARANTINED  auto  (2 flakes, 2026-12-01 to 2026-12-05, latest https://ci.example/run/2, issue https://github.example/o/r/issues/12)',
+    '  QUARANTINED  auto  (2 flakes, 2026-12-01 to 2026-12-05, latest https://ci.example/run/2)',
     '  QUARANTINED  once  (1 flake on 2026-12-03)',
     '  QUARANTINED  listed  (config "always")',
     '  FLAKY        retried',
@@ -49,7 +48,7 @@ it('says why each failure is ignored: the evidence and the issue, or the config'
     '| --- | --- | --- |',
     '| failed | broken | broken: failing every time on the stable branches |',
     '| failed | plain |  |',
-    '| failed, quarantined: ignored | auto | 2 flakes, 2026-12-01 to 2026-12-05, [latest](https://ci.example/run/2), [#12](https://github.example/o/r/issues/12) |',
+    '| failed, quarantined: ignored | auto | 2 flakes, 2026-12-01 to 2026-12-05, [latest](https://ci.example/run/2) |',
     '| failed, quarantined: ignored | once | 1 flake on 2026-12-03 |',
     '| failed, quarantined: ignored | listed | config `always` |',
     '| passed only on a retry | retried |  |',

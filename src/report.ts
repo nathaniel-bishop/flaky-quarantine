@@ -36,7 +36,6 @@ export function notes(id: string, ignored: boolean, state: State, config: Config
     flakes.length === 1 ? `1 flake on ${first}` : `${flakes.length} flakes, ${first} to ${latest.at.slice(0, 10)}`;
   const out: Note[] = [[when, when]];
   if (latest.url) out.push([`latest ${latest.url}`, `[latest](${latest.url})`]);
-  if (test.issue) out.push([`issue ${test.issue.url}`, `[#${test.issue.number}](${test.issue.url})`]);
   return out;
 }
 
@@ -82,13 +81,11 @@ export interface TestStatus {
   /** When it last failed or flaked. */
   last: string;
   url?: string;
-  /** The test's issue, with config `issues`. */
-  issue?: string;
 }
 
 /** Every test the state holds, the quarantined first, then the latest trouble first. `state` is pruned. */
 export function statuses(state: State, config: Config): TestStatus[] {
-  const out = Object.entries(state.tests).map(([id, { events, issue }]): TestStatus => {
+  const out = Object.entries(state.tests).map(([id, { events }]): TestStatus => {
     const trouble = events.filter((event) => event.kind !== 'passed');
     const latest = trouble.at(-1);
     return {
@@ -99,7 +96,6 @@ export function statuses(state: State, config: Config): TestStatus[] {
       failures: trouble.filter((event) => event.kind === 'failed').length,
       last: latest?.at ?? '',
       ...(latest?.url ? { url: latest.url } : {}),
-      ...(issue ? { issue: issue.url } : {}),
     };
   });
   return out.sort((a, b) => Number(b.quarantined) - Number(a.quarantined) || b.last.localeCompare(a.last));

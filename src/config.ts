@@ -25,8 +25,6 @@ export interface Config {
    * gotestsum's `--rerun-fails`. Off, the worse of the two stands.
    */
   duplicatesAreRetries: boolean;
-  /** Whether each quarantined test gets a GitHub issue, closed when it is released. Closing it releases the test. */
-  issues: boolean;
 }
 
 export const DEFAULTS: Config = {
@@ -40,7 +38,6 @@ export const DEFAULTS: Config = {
   always: [],
   never: [],
   duplicatesAreRetries: false,
-  issues: false,
 };
 
 export const CONFIG_FILE = 'flaky-quarantine.json';
@@ -67,7 +64,8 @@ export function loadConfig(path: string | undefined, cwd: string): Config {
   if (typeof given !== 'object' || given === null || Array.isArray(given)) throw new Error(`${file}: must be a JSON object`);
   const config: Record<string, unknown> = { ...DEFAULTS };
   for (const [key, value] of Object.entries(given)) {
-    if (key === '$schema') continue; // an editor's, not ours
+    // An editor's "$schema" is not ours. "issues" was, until 0.3.0: a config that still has it is not an error.
+    if (key === '$schema' || key === 'issues') continue;
     const standard = Object.hasOwn(DEFAULTS, key) ? (DEFAULTS as unknown as Record<string, unknown>)[key] : undefined;
     if (standard === undefined) throw new Error(`${file}: unknown key "${key}"`);
     const fits = Array.isArray(standard)

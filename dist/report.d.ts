@@ -22,8 +22,6 @@ export interface TestStatus {
     /** When it last failed or flaked. */
     last: string;
     url?: string;
-    /** The test's issue, with config `issues`. */
-    issue?: string;
 }
 /** Every test the state holds, the quarantined first, then the latest trouble first. `state` is pruned. */
 export declare function statuses(state: State, config: Config): TestStatus[];

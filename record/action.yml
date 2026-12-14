@@ -5,8 +5,7 @@ branding:
   icon: check-circle
   color: gray-dark
 
-# The job that uses this needs `contents: write` (and `issues: write` with config "issues"), the repository checked
-# out with its credentials, `needs:` the test jobs, and `if: ${{ !cancelled() }}` so it runs when they fail. With
+# The job that uses this needs `contents: write`, the repository checked out with its credentials, `needs:` the test jobs, and `if: ${{ !cancelled() }}` so it runs when they fail. With
 # `state` it pushes nothing, and `contents: read` is enough.
 
 inputs:
@@ -24,10 +23,6 @@ inputs:
     description: The checkout to record from, relative to the workspace.
     required: false
     default: .
-  github-token:
-    description: The token used to open and close issues, with config "issues". Pushing uses the checkout's credentials.
-    required: false
-    default: ${{ github.token }}
 
 runs:
   using: composite
@@ -48,7 +43,6 @@ runs:
         INPUT_OBSERVATIONS: ${{ runner.temp }}/flaky-quarantine-record
         # A pull request from a fork gets a read-only token: the step then records nothing, and says so.
         INPUT_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-        GITHUB_TOKEN: ${{ inputs.github-token }}
       run: |
         import('node:url')
           .then(({ pathToFileURL }) => import(pathToFileURL(process.env.GITHUB_ACTION_PATH + '/../dist/action.js').href))

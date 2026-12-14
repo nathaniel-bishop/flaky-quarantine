@@ -19,6 +19,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - A release makes the GitHub release and moves the major tag itself, and refuses a `dist/` that is not what the
   source builds. It publishes from an environment that takes only version tags.
 
+### Removed
+
+- The `issues` config and the GitHub issues it opened and closed. It was the only part that wrote anywhere but the
+  state, and closing an issue by hand changed what was quarantined. `status --json` lists the tests for a script of
+  your own; the README has an example. A config that still has the key is read as before, without it. Issues the
+  tool opened stay open: close them by hand. The record action's `github-token` input goes with it.
+
 ### Fixed
 
 - A test named `constructor`, `toString` or `__proto__` (with no file or class before it) no longer ends `run` with

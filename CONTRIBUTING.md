@@ -35,7 +35,7 @@ Not accepted, however well done:
 - a server, a dashboard, a database or any hosted part;
 - failure rates, trends or analytics. Passes are not recorded, by design: that is what keeps the state small;
 - retrying or running tests. That is the test runner's job;
-- integrations with chat, ticket systems or AI services, other than the GitHub issues it already opens;
+- integrations with chat, ticket systems or AI services. `status --json` is there for a script of your own;
 - options for behaviour one project wants. Each option is a promise to keep, and a way for the exit code to surprise.
 
 If you are unsure, open an issue before you write the code.

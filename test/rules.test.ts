@@ -230,12 +230,12 @@ it('matches patterns literally but for *', () => {
   expect(matches(['main'], 'maintenance')).toBe(false);
 });
 
-it('carries a test\'s issue through, and drops it with the test when it ages out', () => {
+it('reads a state that an earlier version wrote an issue into, and leaves the issue out of what it writes', () => {
   const state = after([[0, on('main', 's1'), { a: 'flaky' }]]);
-  state.tests.a!.issue = { number: 7, url: 'https://github.example/o/r/issues/7' };
+  Object.assign(state.tests.a!, { issue: { number: 7, url: 'https://github.example/o/r/issues/7' } });
   const recorded = after([[1, on('main', 's2'), { a: 'failed' }]], DEFAULTS, state);
-  expect(recorded.tests.a?.issue).toEqual({ number: 7, url: 'https://github.example/o/r/issues/7' });
-  expect(prune(recorded, DEFAULTS, day(20)).tests.a).toBeUndefined();
+  expect(status(recorded, 'a')).toBe('flaky');
+  expect(recorded.tests.a).toEqual({ events: [expect.objectContaining({ kind: 'flaky' }), expect.objectContaining({ kind: 'failed' })] });
 });
 
 it('tells a test quarantined on its evidence from one quarantined by the config', () => {

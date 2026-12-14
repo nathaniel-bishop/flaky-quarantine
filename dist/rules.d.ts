@@ -16,14 +16,8 @@ export interface Event {
     job: string;
     url?: string;
 }
-/** A GitHub issue: the one opened for a quarantined test, with config `issues`. */
-export interface Issue {
-    number: number;
-    url: string;
-}
 export interface TestRecord {
     events: Event[];
-    issue?: Issue;
 }
 export interface State {
     version: 1;

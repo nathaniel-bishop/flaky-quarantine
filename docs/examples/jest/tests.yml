@@ -30,7 +30,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # push the flaky-tests branch
-      # issues: write # with "issues": true in flaky-quarantine.json
     steps:
       - uses: actions/checkout@v7
       - uses: nathaniel-bishop/flaky-quarantine/record@v0
