@@ -132,12 +132,49 @@ it('lists what is known', async () => {
   expect(json.find((test) => test.id === 't.test.ts > a')?.quarantined).toBe(true);
 });
 
+it('keeps tests named as every object\'s own properties are: constructor, __proto__, toString', async () => {
+  const names = ['constructor', '__proto__', 'toString'];
+  const reported = (failed: boolean): void =>
+    writeFileSync(join(dir, 'junit.xml'), `<testsuite>${names.map((name) => `<testcase name="${name}">${failed ? '<failure/>' : ''}</testcase>`).join('')}</testsuite>`);
+  const ran = (sha: string): Promise<Ran> => cli('run', '--report', 'junit.xml', '--state', 'names.json', '--sha', sha, '--branch', 'main', '--job', 'test');
+
+  reported(true);
+  expect(await ran('n1')).toMatchObject({ code: 1, out: expect.stringContaining('3 failed') });
+  reported(false);
+  expect((await ran('n1')).code).toBe(0);
+  const state = JSON.parse(readFileSync(join(dir, 'names.json'), 'utf8')) as State;
+  expect(Object.keys(state.tests).sort()).toEqual([...names].sort());
+  expect(Object.values(state.tests).map((test) => test.events.map((event) => event.kind))).toEqual([['flaky'], ['flaky'], ['flaky']]);
+  reported(true);
+  expect(await ran('n2')).toMatchObject({ code: 0, out: expect.stringContaining('3 quarantined and ignored') });
+});
+
+it('says its version, and its usage when asked', async () => {
+  const { version } = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string };
+  expect(await cli('--version')).toEqual({ code: 0, out: version });
+  expect(await cli('help')).toMatchObject({ code: 0, out: expect.stringContaining('Usage:') });
+  expect(await cli()).toMatchObject({ code: 2, out: expect.stringContaining('Usage:') });
+});
+
 it('reads the config, and says what is wrong with it', async () => {
   writeFileSync(join(dir, 'flaky-quarantine.json'), JSON.stringify({ reports: ['junit.xml'], always: ['t.test.ts > b'] }));
   const always = await cli('run', '--state', 'state.json', '--sha', 's7', '--branch', 'feature', '--job', 'test', '--', 'node', 'runner.mjs', '1', 'b');
   expect(always.code).toBe(0);
-  writeFileSync(join(dir, 'flaky-quarantine.json'), JSON.stringify({ day: 3 }));
-  expect(await cli('status', '--state', 'state.json')).toMatchObject({ code: 2, out: expect.stringContaining('unknown key "day"') });
+  const refused = async (text: string): Promise<string> => {
+    writeFileSync(join(dir, 'flaky-quarantine.json'), text);
+    const listed = await cli('status', '--state', 'state.json');
+    expect(listed.code).toBe(2);
+    return listed.out;
+  };
+  expect(await refused('{ "day": 3 }')).toContain('unknown key "day"');
+  expect(await refused('{ "toString": 3 }')).toContain('unknown key "toString"');
+  expect(await refused('{ "days": -5 }')).toContain('"days" must be 0 or more');
+  expect(await refused('[]')).toContain('must be a JSON object');
+  // A mistake in the JSON names the file it is in.
+  expect(await refused('{ days: 3 }')).toMatch(/flaky-quarantine\.json: .*JSON/s);
+  // An editor's "$schema" is no key of ours, and no error.
+  writeFileSync(join(dir, 'flaky-quarantine.json'), JSON.stringify({ $schema: './schema.json', days: 7 }));
+  expect((await cli('status', '--state', 'state.json')).code).toBe(0);
   rmSync(join(dir, 'flaky-quarantine.json'));
 });
 
@@ -165,6 +202,10 @@ it('knows what nothing says of a run: its commit, its branch, its job', () => {
   });
   const github = { GITHUB_ACTIONS: 'true', GITHUB_SHA: 's', GITHUB_REF_NAME: '7/merge', GITHUB_HEAD_REF: 'feature', GITHUB_WORKFLOW: 'CI', GITHUB_JOB: 'test', RUNNER_OS: 'Linux', RUNNER_ARCH: 'X64' };
   expect(runInfo(github, dir, {})).toMatchObject({ run: { branch: 'feature', job: 'CI/test/Linux/X64' }, unknown: [] });
+  // GitLab: a merge request's own branch, and the job's name and page.
+  const gitlab = { GITLAB_CI: 'true', CI_COMMIT_SHA: 's', CI_COMMIT_REF_NAME: 'main', CI_JOB_NAME: 'test', CI_JOB_URL: 'https://gitlab.example/o/r/-/jobs/7' };
+  expect(runInfo(gitlab, dir, {})).toEqual({ run: { sha: 's', branch: 'main', job: 'test', url: 'https://gitlab.example/o/r/-/jobs/7' }, unknown: [] });
+  expect(runInfo({ ...gitlab, CI_MERGE_REQUEST_SOURCE_BRANCH_NAME: 'feature' }, dir, {}).run.branch).toBe('feature');
 });
 
 it('knows the tree of a run\'s commit, the same for two commits of the same files', () => {

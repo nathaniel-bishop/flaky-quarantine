@@ -9,6 +9,22 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - The `state` input of both actions: a state file of the workflow's own, as `--state` is on the command line, for a
   store that is not the git branch. The README says how, and what the workflow then takes on.
+- `flaky-quarantine --version`, and `flaky-quarantine help`.
+
+### Changed
+
+- The state's commits are authored by `github-actions[bot]`, not by an address made of a GitHub user name that
+  nobody had registered.
+- The actions use `upload-artifact` and `download-artifact` by commit, not by tag.
+- A release makes the GitHub release and moves the major tag itself, and refuses a `dist/` that is not what the
+  source builds.
+
+### Fixed
+
+- A test named `constructor`, `toString` or `__proto__` (with no file or class before it) no longer ends `run` with
+  an error, and is recorded like any other.
+- A mistake in the config's JSON names the file. A negative `days` or `maxFailures` is refused, and a `$schema` key
+  is left alone.
 
 ## [0.2.0] - 2026-12-13
 

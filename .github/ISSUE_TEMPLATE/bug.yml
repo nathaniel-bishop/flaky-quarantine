@@ -1,0 +1,25 @@
+name: Bug
+description: flaky-quarantine decided or recorded something it should not have
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Command or workflow step, config and CI
+      description: The command line or the action's inputs, your flaky-quarantine.json, and the CI system.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Test runner and version
+      description: If it is about a report, attach the report file, with anything private removed.
+  - type: input
+    attributes:
+      label: flaky-quarantine and Node versions
+      description: The output of "npx flaky-quarantine --version" and "node --version".
+    validations:
+      required: true

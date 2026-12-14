@@ -58,15 +58,23 @@ export function loadConfig(path: string | undefined, cwd: string): Config {
   const file = path === undefined ? findConfig(cwd) : resolve(cwd, path);
   if (file === undefined) return DEFAULTS;
   if (!existsSync(file)) throw new Error(`no config at ${file}`);
-  const given = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+  let given: unknown;
+  try {
+    given = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new Error(`${file}: ${(error as Error).message}`);
+  }
+  if (typeof given !== 'object' || given === null || Array.isArray(given)) throw new Error(`${file}: must be a JSON object`);
   const config: Record<string, unknown> = { ...DEFAULTS };
   for (const [key, value] of Object.entries(given)) {
-    const standard = (DEFAULTS as unknown as Record<string, unknown>)[key];
+    if (key === '$schema') continue; // an editor's, not ours
+    const standard = Object.hasOwn(DEFAULTS, key) ? (DEFAULTS as unknown as Record<string, unknown>)[key] : undefined;
     if (standard === undefined) throw new Error(`${file}: unknown key "${key}"`);
     const fits = Array.isArray(standard)
       ? Array.isArray(value) && value.every((item) => typeof item === 'string')
       : typeof value === typeof standard;
     if (!fits) throw new Error(`${file}: "${key}" must be ${Array.isArray(standard) ? 'a list of strings' : `a ${typeof standard}`}`);
+    if (typeof value === 'number' && !(Number.isFinite(value) && value >= 0)) throw new Error(`${file}: "${key}" must be 0 or more`);
     config[key] = value;
   }
   return config as unknown as Config;

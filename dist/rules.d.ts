@@ -44,6 +44,11 @@ export interface Run {
  * branches, which is a regression to fix and not one to hide. `watching`: has failed, with no proof it is flaky.
  */
 export type Status = 'flaky' | 'broken' | 'watching';
+/**
+ * An object to keep things by test id in. It has no prototype: a test may be named `constructor` or `__proto__`,
+ * which an ordinary object answers to before anything is put in it.
+ */
+export declare const byId: <T>(from?: Record<string, T>) => Record<string, T>;
 export declare const emptyState: () => State;
 /**
  * The state without what has aged out: events past their time, and tests with no failure or flake left. A test's

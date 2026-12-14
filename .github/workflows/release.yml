@@ -1,7 +1,7 @@
-# Publishes to npm when a version tag (v1.2.3) is pushed, with npm trusted publishing: no token is stored.
-# npm accepts a trusted publisher only for a package that exists, so the first version is published by hand, and its
-# tag publishes nothing. Before the next one, add this repository and this workflow file (release.yml) as a trusted
-# publisher in the package's settings on npmjs.com, allowed to run `npm publish`. See CONTRIBUTING.md.
+# Publishes to npm when a version tag (v1.2.3) is pushed, with npm trusted publishing: no token is stored. Then makes
+# the GitHub release and moves the major tag (v1) that workflows use the actions by.
+# npm knows this repository and this workflow file (release.yml) as the package's trusted publisher: see
+# CONTRIBUTING.md.
 name: release
 
 on:
@@ -14,6 +14,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       id-token: write # npm trusted publishing and provenance
@@ -29,9 +30,37 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # The actions at this tag run the committed dist/, and npm gets a fresh build: they must be the same program.
+      - run: npm run build && git diff --exit-code -- dist && test -z "$(git status --porcelain -- dist)"
       - run: |
           if npm view "flaky-quarantine@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then
             echo "::notice::flaky-quarantine@${GITHUB_REF_NAME#v} is already on npm: nothing to publish"
           else
             npm publish --provenance
           fi
+
+  # After the package is out: a release without it would point the actions at a version npm does not have.
+  release:
+    needs: publish
+    # Not for a pre-release (v1.2.3-rc.1): the major tag stays on the latest full release.
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the GitHub release and the major tag
+    steps:
+      - uses: actions/checkout@v7
+      - name: The GitHub release, with this version's part of the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v version="${GITHUB_REF_NAME#v}" '
+            /^## \[/ { on = index($0, "## [" version "]") == 1; next }
+            on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+      - name: Move the major tag
+        run: |
+          major="${GITHUB_REF_NAME%%.*}"
+          git tag --force "$major" "$GITHUB_SHA"
+          git push --force origin "refs/tags/$major"

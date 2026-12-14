@@ -85,10 +85,29 @@ jobs:
       - uses: nathaniel-bishop/flaky-quarantine/record@v0
 ```
 
-Inputs of the run action: `command`, `report` (one glob per line), `variant`, `config`, `working-directory`,
-`github-token`, `state` ([a state file of your own](#the-state-somewhere-else)) and `mode` (`artifact`, the default, or `direct`). In a matrix, give each leg a `variant` that tells it apart, such as
-`node-${{ matrix.node }}`; the operating system is told apart already. Two legs left alike fail at the upload, because
-flaky-quarantine would take them for one job.
+| Run action: input | Default | |
+| --- | --- | --- |
+| `command` | | The test command. Empty: read reports that are already there. |
+| `test-outcome` | | For [tests in a step of their own](#tests-in-a-step-of-their-own): that step's outcome. |
+| `report` | the config's `reports` | Report files to read, one glob per line. |
+| `variant` | | What tells a matrix leg from the others, such as `node-${{ matrix.node }}`. |
+| `mode` | `artifact` | `artifact`: upload what the run saw for the record action. `direct`: record from this job. |
+| `github-token` | the job's token | Reads the quarantined tests through GitHub's API. Never given to the test command. |
+| `state` | the state branch | [A state file of your own](#the-state-somewhere-else). |
+| `config` | `flaky-quarantine.json` | The config file. |
+| `working-directory` | `.` | Where to run, relative to the workspace. |
+
+Its one output is `exit-code`, the exit code flaky-quarantine decided. The record action takes `config`, `state`,
+`working-directory` and `github-token` (for config `issues`).
+
+| Job | Permissions |
+| --- | --- |
+| Tests, mode `artifact` | `contents: read` |
+| Tests, mode `direct` | `contents: write` |
+| Record | `contents: write`, and `issues: write` with config `issues` |
+
+In a matrix, give each leg a `variant`; the operating system is told apart already. Two legs left alike fail at the
+upload, because flaky-quarantine would take them for one job.
 
 The test job reads the quarantined tests through GitHub's API, with the job's own token (`github-token`), so its
 checkout needs no credentials: `persist-credentials: false` works. The test command does not get the token.
@@ -142,6 +161,9 @@ The same commands work anywhere the job can push one branch. GitLab's environmen
 says so, because a failure in one job and a pass in another would be taken for one flaky test. (That is also why a
 run on your own machine honours the quarantine and records nothing.) For least privilege, run tests with
 `--observations <file>`, then `flaky-quarantine record <file...>` in a job that can push.
+
+The job that records pushes with git, so its checkout needs credentials that may push the state branch. A GitLab
+job's own token may not, unless the project allows it to: give that job a project access token.
 
 Under GitHub Actions without the action, a run with `--observations` reads the state through GitHub's API where
 `FLAKY_QUARANTINE_TOKEN` holds a token, and with git otherwise. The test command does not get that variable.
@@ -214,7 +236,7 @@ Two tests that share an id are treated as one, and the worse result stands.
 
 ```
 flaky-quarantine run [options] [-- <test command>]   run the tests; fail only on a failure that is not quarantined
-flaky-quarantine record <file...>                    apply observation files to the state and save it
+flaky-quarantine record [options] <file...>          apply observation files to the state and save it
 flaky-quarantine status [--json]                     list the tests that have failed or flaked lately
 ```
 

@@ -3,7 +3,7 @@
 // than it has to say: the job and how each test ended. The commit and branch are the recording job's own.
 import { readFileSync } from 'node:fs';
 import type { Outcome, Results } from './results.js';
-import type { State } from './rules.js';
+import { byId, type State } from './rules.js';
 
 export type Observed = Exclude<Outcome, 'skipped'>;
 
@@ -23,7 +23,7 @@ const OBSERVED: readonly string[] = ['failed', 'flaky', 'passed'];
  * can change it. With no state (it could not be read) the passes are left out.
  */
 export function observe(results: Results, state: State | undefined, job: string, now: Date): Observations {
-  const tests: Record<string, Observed> = {};
+  const tests = byId<Observed>();
   for (const [id, outcome] of results) {
     if (outcome === 'failed' || outcome === 'flaky' || (outcome === 'passed' && state?.tests[id] !== undefined)) {
       tests[id] = outcome;

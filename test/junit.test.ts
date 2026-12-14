@@ -59,8 +59,8 @@ it('does not read markup inside CDATA, comments or attribute values', () => {
 });
 
 it('decodes entities in names', () => {
-  expect(parseJUnit(`<testcase classname="c" name="&quot;a&quot; &amp; &#39;b&#x27; &lt;c&gt; &unknown;"/>`)).toEqual([
-    [`c > "a" & 'b' <c> &unknown;`, 'passed'],
+  expect(parseJUnit(`<testcase classname="c" name="&quot;a&quot; &amp; &#39;b&#x27; &lt;c&gt; &unknown; &constructor;"/>`)).toEqual([
+    [`c > "a" & 'b' <c> &unknown; &constructor;`, 'passed'],
   ]);
 });
 

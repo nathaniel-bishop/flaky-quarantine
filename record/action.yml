@@ -32,7 +32,8 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/download-artifact@v8
+    # A commit, not a tag: this runs in other people's workflows. Dependabot moves it.
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         # This attempt's only: a re-run's record job does not apply the first attempt's observations twice.
         pattern: flaky-quarantine-${{ github.run_attempt }}-*
