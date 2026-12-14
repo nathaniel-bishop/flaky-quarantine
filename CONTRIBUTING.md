@@ -84,8 +84,9 @@ release, and none of them is in a file:
 - The `npm` environment (repository settings, Environments) takes only version tags, `v*.*.*`.
 - A rule on those tags (repository settings, Rules) lets only an admin make one, and nobody move or delete one.
 
-So a release is an admin pushing a version tag, and a workflow changed on a branch cannot publish. npm may drop one that goes unused; where a release cannot sign in,
-add it again, on npmjs.com in the package's settings or with
+So a release is an admin pushing a version tag, and a workflow changed on a branch cannot publish.
+
+npm may drop a trusted publisher that goes unused. Where a release cannot sign in, add it again, on npmjs.com in the package's settings or with
 `npx npm@latest trust github flaky-quarantine --file release.yml --repository nathaniel-bishop/flaky-quarantine --environment npm --allow-publish`.
 `repository.url` in `package.json` must match the GitHub repository exactly, and the repository must be public for
 provenance.
