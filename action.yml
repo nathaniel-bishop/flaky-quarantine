@@ -1,5 +1,5 @@
 name: flaky-quarantine
-description: Find flaky tests and quarantine them, so they stop failing builds. No server: the state lives on a git branch.
+description: "Find flaky tests and quarantine them, so they stop failing builds. No server: the state lives on a git branch."
 author: nathaniel-bishop
 branding:
   icon: check-circle
