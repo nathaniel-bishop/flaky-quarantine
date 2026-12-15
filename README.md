@@ -7,8 +7,8 @@ one JSON file on a branch of your repository.
 ![A job summary that lists one test as failed, quarantined and ignored](https://raw.githubusercontent.com/nathaniel-bishop/flaky-quarantine/main/docs/images/job-summary.png)
 
 The summary of a job that passed although a test failed, because that test is quarantined. It is from the
-[demo repository](https://github.com/nathaniel-bishop/flaky-quarantine-demo), where one test is flaky on purpose: its
-Actions tab shows the test found, quarantined and then ignored.
+[demo repository](https://github.com/nathaniel-bishop/flaky-quarantine-demo), where two tests are flaky on purpose, one
+in Vitest and one in Playwright: its Actions tab shows each test found, quarantined and then ignored.
 
 ## Quick start
 
@@ -246,7 +246,7 @@ Each row was checked against a real report from that runner ([how](test/fixtures
 | Runner | Report to write | A pass on the runner's retry |
 | --- | --- | --- |
 | Vitest | flaky-quarantine's reporter: `reporters: ['default', ['flaky-quarantine/vitest', { outputFile: 'reports/flaky-quarantine.json' }]]` | Seen. (Vitest's own JUnit reporter writes it as a plain pass.) Tested with Vitest 5. |
-| Playwright | `reporter: [['junit', { outputFile: 'reports/junit.xml', includeRetries: true, includeProjectInTestName: true }]]`. Without the project in the name, all projects share ids. | Seen. |
+| Playwright | `reporter: [['junit', { outputFile: 'reports/junit.xml', includeRetries: true, includeProjectInTestName: true }]]`. Without the project in the name, all projects share ids. | Seen. Tested with Playwright 1.66. |
 | Jest | [jest-junit](https://github.com/jest-community/jest-junit) with the file in the id: see [the example](docs/examples/jest/jest.config.js). Its defaults leave the file out, so tests of one name in two files share an id. | Not seen: written as a plain pass. |
 | pytest | `pytest --junit-xml=reports/junit.xml` | Not seen: pytest-rerunfailures writes it as a plain pass. |
 | Go | `gotestsum --junitfile reports/junit.xml --rerun-fails=2 --packages ./...` with `"duplicatesAreRetries": true` | Seen, with that key. |
@@ -370,15 +370,38 @@ The rules follow what the hosted services agree on: pass and fail on the same co
   [an example](#issues-for-quarantined-tests).
 - Not a test runner and not a retry tool. Your runner runs and retries the tests; flaky-quarantine reads what it reports.
 
+## Compared with hosted services
+
+[Trunk Flaky Tests](https://docs.trunk.io/flaky-tests/overview),
+[BuildPulse](https://buildpulse.io/products/flaky-tests) and
+[Datadog Test Optimization](https://docs.datadoghq.com/tests/flaky_management/) are services: your test results are
+uploaded to them, and they keep the history. This is how their own documentation described them in December 2026.
+
+| | flaky-quarantine | Trunk Flaky Tests | BuildPulse | Datadog Test Optimization |
+| --- | --- | --- | --- | --- |
+| Where the results are kept | A branch of your repository | Trunk | BuildPulse | Datadog |
+| To set it up | Nothing to sign up for | An account and an API key | An API token | An API key |
+| A test is flaky when | It passed and failed on the same code | The same, or by failure rates you set | The same, or by its failure rate | It passed and failed on the same commit |
+| How a quarantined failure is ignored | Its command sets the exit code | Its command sets the exit code | It is a label: your pipeline reads the list and decides | Its test library, inside the test run |
+| Dashboard, history, failure rates | No | Yes | Yes | Yes |
+| Tickets and alerts | No: [a script of your own](#issues-for-quarantined-tests) | Jira, Linear, webhooks | Jira, GitHub issues, Slack | Jira, messages to code owners |
+| Price | Free, MIT licence | Free up to 5 committers, then paid | Paid plans, after a trial | Priced per committer |
+
+Choose one of them for failure rates, a dashboard, tickets opened for you, or one view over many repositories. Choose
+flaky-quarantine for the quarantine alone, with nothing to sign up for, nothing to pay and no test results sent
+anywhere.
+
 ## Status
 
 New: first released in December 2026, version 0.x, and in use on a few repositories so far. The
 [demo repository](https://github.com/nathaniel-bishop/flaky-quarantine-demo) shows it working in public.
 
 - **Tested:** GitHub Actions on Linux, macOS and Windows runners, with Node 22 and 24. The Vitest reporter, with
-  Vitest 5. Every runner in [Reports](#reports), against a real report from it.
+  Vitest 5. Playwright 1.66, through its JUnit report. Every runner in [Reports](#reports), against a real report from
+  it.
 - **Not tested yet:** GitLab CI, where its variables are read but flaky-quarantine has never run. Vitest 3 and 4,
-  which the package allows. Any runner but Vitest from end to end in a CI job: for those, only the reports were read.
+  which the package allows. Any runner but Vitest and Playwright from end to end in a CI job: for the others, only the
+  reports were read.
 
 If it does not work where you run it, please [open an issue](https://github.com/nathaniel-bishop/flaky-quarantine/issues).
 

@@ -8,6 +8,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - README: a picture of a job summary, and a link to a demo repository where one test is flaky on purpose.
+- README: a comparison with the hosted services (Trunk Flaky Tests, BuildPulse, Datadog Test Optimization).
+- Tested with Playwright 1.66 from end to end, in the demo repository. No change in the tool.
 
 ## [0.3.1] - 2026-12-14
 
