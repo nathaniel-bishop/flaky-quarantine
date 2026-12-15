@@ -4,6 +4,12 @@ Finds the flaky tests in your CI runs and quarantines them, so they stop failing
 It is one command around your test command, with no server, no account and no dependencies; what it knows lives in
 one JSON file on a branch of your repository.
 
+![A job summary that lists one test as failed, quarantined and ignored](https://raw.githubusercontent.com/nathaniel-bishop/flaky-quarantine/main/docs/images/job-summary.png)
+
+The summary of a job that passed although a test failed, because that test is quarantined. It is from the
+[demo repository](https://github.com/nathaniel-bishop/flaky-quarantine-demo), where one test is flaky on purpose: its
+Actions tab shows the test found, quarantined and then ignored.
+
 ## Quick start
 
 1. Make your test runner write a report flaky-quarantine can read ([Reports](#reports)).
@@ -366,7 +372,8 @@ The rules follow what the hosted services agree on: pass and fail on the same co
 
 ## Status
 
-New: first released in December 2026, version 0.x, and in use on a few repositories so far.
+New: first released in December 2026, version 0.x, and in use on a few repositories so far. The
+[demo repository](https://github.com/nathaniel-bishop/flaky-quarantine-demo) shows it working in public.
 
 - **Tested:** GitHub Actions on Linux, macOS and Windows runners, with Node 22 and 24. The Vitest reporter, with
   Vitest 5. Every runner in [Reports](#reports), against a real report from it.

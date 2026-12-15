@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- README: a picture of a job summary, and a link to a demo repository where one test is flaky on purpose.
+
 ## [0.3.1] - 2026-12-14
 
 ### Added
