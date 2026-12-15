@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-14
+
 ### Added
 
 - README: quarantine by commit, for a team that wants a person to decide each quarantine. Nothing new in the tool:
