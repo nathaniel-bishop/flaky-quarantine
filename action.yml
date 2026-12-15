@@ -1,5 +1,5 @@
-name: flaky-quarantine run
-description: Run a test command through flaky-quarantine, which fails the job only on failures that are not quarantined.
+name: flaky-quarantine
+description: Find flaky tests and quarantine them, so they stop failing builds. No server: the state lives on a git branch.
 author: nathaniel-bishop
 branding:
   icon: check-circle

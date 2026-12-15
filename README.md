@@ -179,11 +179,12 @@ that crashed without reporting a failed test would pass unnoticed.
 
 ### Other CI systems
 
-The same commands work anywhere the job can push one branch. GitLab's environment is read as GitHub's is; elsewhere
-`--sha`, `--branch` and `--job` say what the run ran. They are needed: a run that nothing names is not recorded, and
-says so, because a failure in one job and a pass in another would be taken for one flaky test. (That is also why a
-run on your own machine honours the quarantine and records nothing.) For least privilege, run tests with
-`--observations <file>`, then `flaky-quarantine record <file...>` in a job that can push.
+The same commands work anywhere the job can push one branch. GitLab CI's variables are read as GitHub's are (that
+is written, and not yet run on GitLab: see [Status](#status)); elsewhere `--sha`, `--branch` and `--job` say what
+the run ran. They are needed: a run that nothing names is not recorded, and says so, because a failure in one job
+and a pass in another would be taken for one flaky test. (That is also why a run on your own machine honours the
+quarantine and records nothing.) For least privilege, run tests with `--observations <file>`, then
+`flaky-quarantine record <file...>` in a job that can push.
 
 The job that records pushes with git, so its checkout needs credentials that may push the state branch. A GitLab
 job's own token may not, unless the project allows it to: give that job a project access token.
@@ -238,7 +239,7 @@ Each row was checked against a real report from that runner ([how](test/fixtures
 
 | Runner | Report to write | A pass on the runner's retry |
 | --- | --- | --- |
-| Vitest | flaky-quarantine's reporter: `reporters: ['default', ['flaky-quarantine/vitest', { outputFile: 'reports/flaky-quarantine.json' }]]` | Seen. (Vitest's own JUnit reporter writes it as a plain pass.) |
+| Vitest | flaky-quarantine's reporter: `reporters: ['default', ['flaky-quarantine/vitest', { outputFile: 'reports/flaky-quarantine.json' }]]` | Seen. (Vitest's own JUnit reporter writes it as a plain pass.) Tested with Vitest 5. |
 | Playwright | `reporter: [['junit', { outputFile: 'reports/junit.xml', includeRetries: true, includeProjectInTestName: true }]]`. Without the project in the name, all projects share ids. | Seen. |
 | Jest | [jest-junit](https://github.com/jest-community/jest-junit) with the file in the id: see [the example](docs/examples/jest/jest.config.js). Its defaults leave the file out, so tests of one name in two files share an id. | Not seen: written as a plain pass. |
 | pytest | `pytest --junit-xml=reports/junit.xml` | Not seen: pytest-rerunfailures writes it as a plain pass. |
@@ -362,6 +363,17 @@ The rules follow what the hosted services agree on: pass and fail on the same co
 - No issues, tickets or chat messages. `flaky-quarantine status --json` lists what it knows for a script of your own:
   [an example](#issues-for-quarantined-tests).
 - Not a test runner and not a retry tool. Your runner runs and retries the tests; flaky-quarantine reads what it reports.
+
+## Status
+
+New: first released in December 2026, version 0.x, and in use on a few repositories so far.
+
+- **Tested:** GitHub Actions on Linux, macOS and Windows runners, with Node 22 and 24. The Vitest reporter, with
+  Vitest 5. Every runner in [Reports](#reports), against a real report from it.
+- **Not tested yet:** GitLab CI, where its variables are read but flaky-quarantine has never run. Vitest 3 and 4,
+  which the package allows. Any runner but Vitest from end to end in a CI job: for those, only the reports were read.
+
+If it does not work where you run it, please [open an issue](https://github.com/nathaniel-bishop/flaky-quarantine/issues).
 
 ## Known limits
 

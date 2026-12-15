@@ -9,6 +9,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - README: quarantine by commit, for a team that wants a person to decide each quarantine. Nothing new in the tool:
   observe mode and the `always` list, said as a way to work.
+- README: a Status section that says what is tested (GitHub Actions on three systems, Node 22 and 24, Vitest 5) and
+  what is not yet (GitLab CI, Vitest 3 and 4).
+
+### Changed
+
+- The run action is named `flaky-quarantine` (it was `flaky-quarantine run`), and described by what the tool does.
+  Nothing changes for a workflow that uses it.
 
 ## [0.3.0] - 2026-12-13
 
